@@ -15,7 +15,7 @@ export type Post = {
   comments: number
   image?: string
   thumbnail?: string
-  externalImage?: string
+  originalImage?: string
   video?: string
 }
 
@@ -78,8 +78,8 @@ function toPost({ post, creator, counts }: any): Post {
     comments: counts.comments,
     image: isImage && isHosted(post.url) ? post.url : thumbnail,
     thumbnail,
-    // Without such a thumbnail the browser has to get it, mostly large GIFs
-    externalImage: isImage && isHttps(post.url) ? post.url : undefined,
+    // For the browser to get when the server can not, mostly large GIFs
+    originalImage: isImage && isHttps(post.url) ? post.url : undefined,
     // The browser plays videos directly, so they can come from anywhere
     video:
       type.startsWith("video/") && isHttps(post.url) ? post.url : undefined,

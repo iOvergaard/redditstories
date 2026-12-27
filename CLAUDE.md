@@ -13,6 +13,11 @@ login, voting, posting or database.
    stories to the phone before a flight. This is not built yet.
 3. **Addresses are interchangeable with the source.** Replace the domain of a
    Lemmy address with this app's domain and it should show the same thing.
+4. **It reads like Medium.** The typography was carefully made to match
+   Medium.com: the fonts, sizes, line heights, letter spacing, justified text and
+   hyphenation in `app/global.css`, `components/Post.module.css` and
+   `components/PostText.module.css`. Preserve it, also when improving other
+   things, and ask before changing any of it.
 
 It is also a playground for new Next.js features, so trying one is welcome when
 it helps with the points above.
@@ -51,8 +56,9 @@ structure and an open API. The name is from the Reddit days.
 - **Images.** Anyone can post an image on Lemmy. The server only loads those that
   `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. Others
   are mostly large GIFs, which the browser loads after a tap.
-- **Placeholders.** Make them from thumbnails. Originals can be several
-  megabytes each, and Vercel stopped image communities after ten seconds.
+- **Placeholders.** Make them from the small versions that Lemmy offers. Originals
+  and even some thumbnails are many megabytes each, and Vercel stopped image
+  communities after ten seconds.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.

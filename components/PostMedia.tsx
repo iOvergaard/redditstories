@@ -11,7 +11,11 @@ type Props = {
 }
 
 async function getPlaceholder(src: string) {
-  const response = await fetch(src)
+  // Even thumbnails can be many megabytes, so ask Lemmy for a small version.
+  // Not of GIFs, as it can spend ten seconds on one and then fail.
+  const url = src.endsWith(".gif") ? src : `${src}?format=webp&thumbnail=256`
+  // One slow image should not hold up the page until Vercel stops it
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
   if (!response.ok) {
     throw new Error(`Request for image failed with status ${response.status}`)
   }
@@ -44,35 +48,18 @@ export default async function PostMedia({ post, isFirst }: Props) {
     )
   }
 
-  if (!post.image) {
-    // The browser does not load a lazy image until its details are opened
-    return (
-      post.externalImage && (
-        <details>
-          <summary>Show image from {new URL(post.externalImage).host}</summary>
-          {/* eslint-disable-next-line @next/next/no-img-element -- Next.js only optimises images from known servers */}
-          <img
-            src={post.externalImage}
-            alt=""
-            loading="lazy"
-            style={{ width: "100%", height: "auto" }}
-          />
-        </details>
-      )
-    )
-  }
-
-  // Originals can be several megabytes each, and downloading all of them takes
-  // longer than Vercel allows. The thumbnail has the same proportions.
+  // The thumbnail has the same proportions and is usually much smaller
   const src = post.thumbnail ?? post.image
   // One broken image should not take the rest of the page down with it
-  const placeholder = await getPlaceholder(src).catch(error => {
-    console.error("Could not load image", src, error)
-    return null
-  })
+  const placeholder =
+    src &&
+    (await getPlaceholder(src).catch(error => {
+      console.error("Could not load image", src, error)
+      return null
+    }))
 
-  return (
-    placeholder && (
+  if (post.image && placeholder) {
+    return (
       <Image
         alt=""
         sizes="(max-width: 756px) 100vw, 756px"
@@ -87,6 +74,22 @@ export default async function PostMedia({ post, isFirst }: Props) {
         blurDataURL={placeholder.blurDataURL}
         preload={isFirst}
       />
+    )
+  }
+
+  // The browser does not load a lazy image until its details are opened
+  return (
+    post.originalImage && (
+      <details>
+        <summary>Show image from {new URL(post.originalImage).host}</summary>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Next.js only optimises images from known servers */}
+        <img
+          src={post.originalImage}
+          alt=""
+          loading="lazy"
+          style={{ width: "100%", height: "auto" }}
+        />
+      </details>
     )
   )
 }

@@ -53,7 +53,7 @@ function isHosted(url?: string) {
 
 function toPost({ post, creator, counts }: any): Post {
   const commentsUrl = `https://${host}/post/${post.id}`
-  const type = isHosted(post.url) ? post.url_content_type ?? "" : ""
+  const type = isHosted(post.url) ? (post.url_content_type ?? "") : ""
   // Lemmy makes its own thumbnail of images that are hosted elsewhere
   const thumbnail = isHosted(post.thumbnail_url)
     ? post.thumbnail_url

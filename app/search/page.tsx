@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import styles from "./Results.module.css"
+import CommunityLink from "@/components/CommunityLink"
 import Search from "@/components/Search"
 import { findCommunities } from "@/lib/lemmy"
 
@@ -42,7 +43,9 @@ export default async function Page({ searchParams }: Props) {
         <ul className={styles.list}>
           {communities.map(community => (
             <li key={community.name}>
-              <Link href={`/c/${community.name}`}>{community.name}</Link>
+              <CommunityLink name={community.name}>
+                {community.name}
+              </CommunityLink>
               <small>
                 {community.posts} {community.posts === 1 ? "post" : "posts"},{" "}
                 {community.activePeople} active this month

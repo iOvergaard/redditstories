@@ -1,6 +1,6 @@
+import CommunityLink from "@/components/CommunityLink"
 import Search from "@/components/Search"
 import links from "@/lib/links"
-import Link from "next/link"
 import styles from "./Home.module.css"
 
 export const dynamic = "force-static"
@@ -16,7 +16,7 @@ export default function Home() {
       <ul className={styles.list}>
         {links.map(link => (
           <li key={link} className={styles.card}>
-            <Link href={`/c/${link}`}>{`/c/${link}`} →</Link>
+            <CommunityLink name={link}>{`/c/${link}`}</CommunityLink>
           </li>
         ))}
       </ul>

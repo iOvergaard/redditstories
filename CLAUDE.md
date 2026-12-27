@@ -56,6 +56,9 @@ structure and an open API. The name is from the Reddit days.
 - **Caching.** Pages are only cached because they export `generateStaticParams`
   and do not read `searchParams`. That is why a rewrite in `next.config.js`
   turns `?pageCursor=` into a part of the path.
+- **Prefetching.** Next.js downloads cached pages behind all visible links in full,
+  so lists of communities use `CommunityLink`. This only shows once the pages are
+  cached, so visit them before measuring a download.
 - **Time limit.** Vercel stopped pages after ten seconds, and Lemmy alone can take
   that long to answer. That is why the pages export `maxDuration`.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist

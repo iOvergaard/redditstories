@@ -38,6 +38,10 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 module.exports = {
+  experimental: {
+    // Wait for the connection to come back instead of failing
+    useOffline: true,
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {

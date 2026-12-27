@@ -1,6 +1,7 @@
 import "./global.css"
 import React from "react"
 import styles from "./Layout.module.css"
+import OfflineNotice from "@/components/OfflineNotice"
 import type { Metadata, Viewport } from "next"
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ export default function RootLayout({
         <div className={styles.container}>
           <main className={styles.main}>{children}</main>
         </div>
+        <OfflineNotice />
       </body>
     </html>
   )

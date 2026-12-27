@@ -1,0 +1,9 @@
+.notice {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  background: var(--background-color-invert);
+  color: var(--text-color-invert);
+}

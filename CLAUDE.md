@@ -50,6 +50,8 @@ structure and an open API. The name is from the Reddit days.
 - **Caching.** Pages are only cached because they export `generateStaticParams`
   and do not read `searchParams`. That is why a rewrite in `next.config.js`
   turns `?pageCursor=` into a part of the path.
+- **Time limit.** Vercel stopped pages after ten seconds, and Lemmy alone can take
+  that long to answer. That is why the pages export `maxDuration`.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".

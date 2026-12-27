@@ -9,6 +9,9 @@ type Props = {
 
 export const revalidate = 300
 
+// Lemmy can take more than the ten seconds that Vercel allows by default
+export const maxDuration = 30
+
 // Build no pages up front, but cache each one after its first visit
 export function generateStaticParams() {
   return []

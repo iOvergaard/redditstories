@@ -48,8 +48,14 @@ structure and an open API. The name is from the Reddit days.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".
-- **Images.** Anyone can post an image on Lemmy. Only load those that
-  `LEMMY_HOST` itself is hosting, and keep `next` and `sharp` up to date.
+- **Images.** Anyone can post an image on Lemmy. The server only loads those that
+  `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. Others
+  are mostly large GIFs, which the browser loads after a tap.
+- **Placeholders.** Make them from thumbnails. Originals can be several
+  megabytes each, and Vercel stopped image communities after ten seconds.
+- **Videos** come from any server and must not preload. Even
+  `preload="metadata"` downloaded megabytes for each video on the page.
+- **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.
 - **Post text** is untrusted. It has to go through `sanitize-html`.

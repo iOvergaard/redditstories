@@ -14,6 +14,8 @@ export type Post = {
   upvotes: number
   comments: number
   image?: string
+  thumbnail?: string
+  externalImage?: string
   video?: string
 }
 
@@ -51,9 +53,14 @@ function isHosted(url?: string) {
   return !!url?.startsWith(`https://${host}/`)
 }
 
+function isHttps(url?: string) {
+  return !!url?.startsWith("https://")
+}
+
 function toPost({ post, creator, counts }: any): Post {
   const commentsUrl = `https://${host}/post/${post.id}`
-  const type = isHosted(post.url) ? (post.url_content_type ?? "") : ""
+  const type = post.url_content_type ?? ""
+  const isImage = type.startsWith("image/")
   // Lemmy makes its own thumbnail of images that are hosted elsewhere
   const thumbnail = isHosted(post.thumbnail_url)
     ? post.thumbnail_url
@@ -69,8 +76,13 @@ function toPost({ post, creator, counts }: any): Post {
     commentsUrl,
     upvotes: counts.upvotes,
     comments: counts.comments,
-    image: type.startsWith("image/") ? post.url : thumbnail,
-    video: type.startsWith("video/") ? post.url : undefined,
+    image: isImage && isHosted(post.url) ? post.url : thumbnail,
+    thumbnail,
+    // Without such a thumbnail the browser has to get it, mostly large GIFs
+    externalImage: isImage && isHttps(post.url) ? post.url : undefined,
+    // The browser plays videos directly, so they can come from anywhere
+    video:
+      type.startsWith("video/") && isHttps(post.url) ? post.url : undefined,
   }
 }
 

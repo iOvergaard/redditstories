@@ -7,8 +7,8 @@ const ContentSecurityPolicy = `
   script-src 'self' 'unsafe-inline' 'unsafe-eval';
   style-src 'self' 'unsafe-inline';
   font-src 'self';
-  img-src 'self' data:;
-  media-src 'self' data: ${LEMMY_HOST};
+  img-src 'self' data: https:;
+  media-src 'self' data: https:;
 `;
 
 const securityHeaders = [

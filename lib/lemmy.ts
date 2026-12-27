@@ -139,3 +139,95 @@ export async function getVideo(file: string): Promise<Blob | null> {
 
   throw new Error(`Request for video failed with status ${response.status}`)
 }
+
+export type FoundCommunity = {
+  name: string
+  title: string
+  posts: number
+  activePeople: number
+  isAdult: boolean
+}
+
+function toFoundCommunity({ community, counts }: any): FoundCommunity {
+  const server = new URL(community.actor_id).host
+  return {
+    name: server === host ? community.name : `${community.name}@${server}`,
+    title: community.title,
+    posts: counts.posts,
+    activePeople: counts.users_active_month,
+    isAdult: community.nsfw,
+  }
+}
+
+/**
+ * Lemmy leaves adult communities out when searching without a login. This server
+ * knows them, also those of other servers. It runs PieFed, which has a similar API.
+ */
+async function findAdultCommunities(query: string): Promise<string[]> {
+  const params = { q: query, type_: "Communities", limit: "50", nsfw: "Only" }
+  const response = await fetch(
+    `https://fedinsfw.app/api/alpha/search?${new URLSearchParams(params)}`,
+    { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) },
+  )
+  if (!response.ok) {
+    throw new Error(`Request to FediNSFW failed with status ${response.status}`)
+  }
+
+  const { communities } = await response.json()
+  return communities
+    .filter(({ counts }: any) => counts.post_count > 0)
+    .sort((a: any, b: any) => b.counts.post_count - a.counts.post_count)
+    .map(({ community }: any) => {
+      const server = new URL(community.actor_id).host
+      return server === host ? community.name : `${community.name}@${server}`
+    })
+}
+
+/** Finds communities on all servers that the Lemmy server has a copy of */
+export async function findCommunities(
+  query: string,
+): Promise<FoundCommunity[]> {
+  const [data, adultCommunities] = await Promise.all([
+    request("search", {
+      q: query,
+      type_: "Communities",
+      listing_type: "All",
+      sort: "TopAll",
+      limit: "50",
+    }),
+    // The other results are still useful without these
+    findAdultCommunities(query).catch(error => {
+      console.error("Could not find adult communities", error)
+      return []
+    }),
+  ])
+
+  // Not all of them have a copy, and only Lemmy knows how many posts it has
+  const copies = await Promise.all(
+    adultCommunities
+      .slice(0, 20)
+      .map(name => request("community", { name }).catch(() => null)),
+  )
+
+  const words = query.toLowerCase()
+  const relevance = ({ name, title }: FoundCommunity) => {
+    if (name.split("@")[0].toLowerCase() === words) return 2
+    return ` ${name} ${title}`.toLowerCase().includes(` ${words}`) ? 1 : 0
+  }
+
+  const found: FoundCommunity[] = [
+    ...data.communities,
+    ...copies.flatMap(copy => copy?.community_view ?? []),
+  ].map(toFoundCommunity)
+
+  // Both can find the same community
+  return [...new Map(found.map(item => [item.name, item])).values()]
+    .filter(({ posts }) => posts > 0)
+    .sort(
+      (a, b) =>
+        relevance(b) - relevance(a) ||
+        b.activePeople - a.activePeople ||
+        b.posts - a.posts,
+    )
+    .slice(0, 25)
+}

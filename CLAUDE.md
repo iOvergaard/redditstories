@@ -37,11 +37,16 @@ structure and an open API. The name is from the Reddit days.
 | `/c/name`             | `app/c/[...slugs]/page.tsx`        | A community, also `/c/name@server`    |
 | `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
 | `/post/123`           | `app/post/[id]/page.tsx`           | One post                              |
+| `/search?q=`          | `app/search/page.tsx`              | Communities on all servers            |
 | `/r/name`             | `next.config.js`                   | Redirects to `/c/name`                |
 | `/pictrs/image/file`  | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
 
 - `lib/lemmy.ts` is the only file that knows Lemmy's API. It turns the answers
   into the `Post` type that the components use.
+- Lemmy is spread over many servers. `LEMMY_HOST` keeps copies of what the others
+  have, so the app reads everything from there, even when the other server is gone.
+- Lemmy does not let anonymous visitors search for adult communities, so
+  `findCommunities` also asks `fedinsfw.app`, and shows those that have a copy.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
   `next.config.js`.
 - Pages are cached for five minutes after their first visit.

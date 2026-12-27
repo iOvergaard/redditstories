@@ -8,6 +8,8 @@ const links = [
   "keepwriting",
   "nostalgia@lemmy.ca",
   "gonewildstories",
+  "erotic_stories@lemmynsfw.com",
+  "eroticliterature@fedinsfw.app",
 ]
 
 export default links

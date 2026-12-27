@@ -19,7 +19,7 @@ export default function Search() {
       "%40",
       "@",
     )}`
-    router.push(formattedPath, { forceOptimisticNavigation: true })
+    router.push(formattedPath)
   }
 
   return (

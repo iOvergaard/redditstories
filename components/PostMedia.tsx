@@ -11,9 +11,17 @@ type Props = {
 }
 
 async function getPlaiceholderImage(src: string, hasPriority = false) {
-  const { base64, img } = await getPlaiceholder(src)
+  const response = await fetch(src)
+  if (!response.ok) {
+    throw new Error(`Request for image failed with status ${response.status}`)
+  }
+
+  const file = Buffer.from(await response.arrayBuffer())
+  const { base64, metadata } = await getPlaiceholder(file)
   return {
-    ...img,
+    src,
+    width: metadata.width,
+    height: metadata.height,
     blurDataURL: base64,
     priority: hasPriority,
   }

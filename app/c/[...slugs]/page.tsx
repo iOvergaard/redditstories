@@ -6,9 +6,7 @@ import Post from "@/components/Post"
 import { getCommunity } from "@/lib/lemmy"
 
 type Props = {
-  params: {
-    slugs: string[]
-  }
+  params: Promise<{ slugs: string[] }>
 }
 
 export const revalidate = 300
@@ -18,7 +16,8 @@ export function generateStaticParams() {
   return []
 }
 
-export function generateMetadata({ params: { slugs } }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slugs } = await params
   const community = decodeURIComponent(slugs[0])
 
   return {
@@ -27,7 +26,8 @@ export function generateMetadata({ params: { slugs } }: Props): Metadata {
   }
 }
 
-export default async function Page({ params: { slugs } }: Props) {
+export default async function Page({ params }: Props) {
+  const { slugs } = await params
   const community = decodeURIComponent(slugs[0])
   // Comes from ?pageCursor=, see the rewrite in next.config.js
   const cursor = slugs[1]

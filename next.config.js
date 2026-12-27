@@ -38,13 +38,10 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 module.exports = {
-  experimental: {
-    appDir: true,
-  },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
-    domains: [LEMMY_HOST],
+    remotePatterns: [{ protocol: 'https', hostname: LEMMY_HOST }],
   },
   env: { LEMMY_HOST },
   async rewrites() {

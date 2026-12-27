@@ -4,7 +4,7 @@ interface Props {
   date: number
 }
 
-export default function DateTime({ date }: Props): JSX.Element {
+export default function DateTime({ date }: Props) {
   const dateObj = new Date(date)
   const formatted = Intl.DateTimeFormat(undefined, {
     year: "numeric",

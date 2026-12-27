@@ -4,9 +4,7 @@ import Post from "@/components/Post"
 import { getPost } from "@/lib/lemmy"
 
 type Props = {
-  params: {
-    id: string
-  }
+  params: Promise<{ id: string }>
 }
 
 export const revalidate = 300
@@ -21,12 +19,12 @@ async function findPost(id: string) {
   return post ?? notFound()
 }
 
-export async function generateMetadata({
-  params: { id },
-}: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params
   return { title: (await findPost(id)).title }
 }
 
-export default async function Page({ params: { id } }: Props) {
+export default async function Page({ params }: Props) {
+  const { id } = await params
   return <Post post={await findPost(id)} isFirst />
 }

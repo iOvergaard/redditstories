@@ -9,7 +9,7 @@ type Props = {
   isFirst: boolean
 }
 
-export default function Post({ post, isFirst }: Props): JSX.Element {
+export default function Post({ post, isFirst }: Props) {
   return (
     <article className={styles.post}>
       <header>

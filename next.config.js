@@ -41,6 +41,8 @@ module.exports = {
   experimental: {
     // Wait for the connection to come back instead of failing
     useOffline: true,
+    // Do not let next dev tell coding agents to upgrade Next.js
+    agentUpgrade: false,
   },
   reactStrictMode: true,
   poweredByHeader: false,

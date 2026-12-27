@@ -1,0 +1,83 @@
+# RedditStories
+
+A reading app for phones. It shows text posts from story communities in full, on
+one plain page, without the interface of the site they come from. There is no
+login, voting, posting or database.
+
+## What matters
+
+1. **It works on a slow connection.** The server does the work (fetching,
+   Markdown to HTML, resizing images) and the phone downloads as little as
+   possible. Measure what a change adds to the download.
+2. **It should end up working without a connection.** The goal is to save
+   stories to the phone before a flight. This is not built yet.
+3. **Addresses are interchangeable with the source.** Replace the domain of a
+   Lemmy address with this app's domain and it should show the same thing.
+
+It is also a playground for new Next.js features, so trying one is welcome when
+it helps with the points above.
+
+## Background
+
+The app read Reddit's public JSON feeds until Reddit blocked anonymous access.
+RSS was shut down as well and the public API is closing, so do not go back to
+Reddit. It reads from [Lemmy](https://join-lemmy.org) now, which has a similar
+structure and an open API. The name is from the Reddit days.
+
+## How it works
+
+| Address               | File                        | Shows                                 |
+| --------------------- | --------------------------- | ------------------------------------- |
+| `/`                   | `app/page.tsx`              | Search and shortcuts (`lib/links.ts`) |
+| `/c/name`             | `app/c/[...slugs]/page.tsx` | A community, also `/c/name@server`    |
+| `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx` | The next page of a community          |
+| `/post/123`           | `app/post/[id]/page.tsx`    | One post                              |
+| `/r/name`             | `next.config.js`            | Redirects to `/c/name`                |
+
+- `lib/lemmy.ts` is the only file that knows Lemmy's API. It turns the answers
+  into the `Post` type that the components use.
+- `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
+  `next.config.js`.
+- Pages are cached for five minutes after their first visit.
+
+## Easy to break
+
+- **Caching.** Pages are only cached because they export `generateStaticParams`
+  and do not read `searchParams`. That is why a rewrite in `next.config.js`
+  turns `?pageCursor=` into a part of the path.
+- **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
+  and throws on any other failure. Next.js then keeps serving the cached page
+  during an outage, instead of caching "Not Found".
+- **Images.** Anyone can post an image on Lemmy. Only load those that
+  `LEMMY_HOST` itself is hosting, and keep `next` and `sharp` up to date.
+- **Dates.** The server does not know the visitor's time zone. `DateTime`
+  corrects the text with an inline script to avoid a hydration error.
+- **Post text** is untrusted. It has to go through `sanitize-html`.
+
+## Working on it
+
+Use Yarn 1 and Node.js 22.13 or later.
+
+```bash
+yarn dev
+yarn build         # Also checks the types
+yarn lint
+npx prettier --check app components lib
+```
+
+There are no automated tests. Check changes against `yarn build && yarn start`
+in a phone-sized browser, because caching, prefetching and offline behaviour are
+different in `yarn dev`.
+
+It is hosted on Vercel, which deploys `main` and makes a preview of every other
+branch that is pushed.
+
+## Next steps
+
+1. Save stories for reading offline. This needs a service worker, `useOffline`
+   only waits for the connection to come back.
+2. Fetch new stories on a schedule, so that they are ready before a visit.
+3. Consider Cache Components, which will be the default in Next.js 17. It has to
+   fetch at least one community during the build.
+
+@AGENTS.md

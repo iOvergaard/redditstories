@@ -42,15 +42,17 @@ export default async function Page({ params }: Props) {
   }
 
   return (
-    <article>
+    <article className={data.posts.length ? undefined : styles.empty}>
       <Link href="/" passHref>
         <h1 className={styles.title}>{community}</h1>
       </Link>
-      {data.posts.length
-        ? data.posts.map((post, index) => (
-            <Post key={post.id} post={post} isFirst={index === 0} />
-          ))
-        : "This community has no posts"}
+      {data.posts.length ? (
+        data.posts.map((post, index) => (
+          <Post key={post.id} post={post} isFirst={index === 0} />
+        ))
+      ) : (
+        <p>This community has no posts</p>
+      )}
       <footer>
         <Link href={`/c/${community}`}>Refresh 🔃</Link>
         {!!data.nextCursor && (

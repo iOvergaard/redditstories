@@ -31,13 +31,14 @@ structure and an open API. The name is from the Reddit days.
 
 ## How it works
 
-| Address               | File                        | Shows                                 |
-| --------------------- | --------------------------- | ------------------------------------- |
-| `/`                   | `app/page.tsx`              | Search and shortcuts (`lib/links.ts`) |
-| `/c/name`             | `app/c/[...slugs]/page.tsx` | A community, also `/c/name@server`    |
-| `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx` | The next page of a community          |
-| `/post/123`           | `app/post/[id]/page.tsx`    | One post                              |
-| `/r/name`             | `next.config.js`            | Redirects to `/c/name`                |
+| Address               | File                               | Shows                                 |
+| --------------------- | ---------------------------------- | ------------------------------------- |
+| `/`                   | `app/page.tsx`                     | Search and shortcuts (`lib/links.ts`) |
+| `/c/name`             | `app/c/[...slugs]/page.tsx`        | A community, also `/c/name@server`    |
+| `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
+| `/post/123`           | `app/post/[id]/page.tsx`           | One post                              |
+| `/r/name`             | `next.config.js`                   | Redirects to `/c/name`                |
+| `/pictrs/image/file`  | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
 
 - `lib/lemmy.ts` is the only file that knows Lemmy's API. It turns the answers
   into the `Post` type that the components use.
@@ -63,6 +64,8 @@ structure and an open API. The name is from the Reddit days.
   communities after ten seconds.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
+- **Videos on iPhones** only play when the server answers range requests, which
+  other browsers do not need. `lemmy.world` does not, so `app/pictrs` does it.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.

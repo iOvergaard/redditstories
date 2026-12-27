@@ -80,9 +80,12 @@ function toPost({ post, creator, counts }: any): Post {
     thumbnail,
     // For the browser to get when the server can not, mostly large GIFs
     originalImage: isImage && isHttps(post.url) ? post.url : undefined,
-    // The browser plays videos directly, so they can come from anywhere
+    // The browser plays videos directly, so they can come from anywhere. Those of
+    // the Lemmy server go through app/pictrs, or they would not play on iPhones.
     video:
-      type.startsWith("video/") && isHttps(post.url) ? post.url : undefined,
+      type.startsWith("video/") && isHttps(post.url)
+        ? post.url.replace(`https://${host}/pictrs/`, "/pictrs/")
+        : undefined,
   }
 }
 
@@ -117,4 +120,22 @@ export async function getCommunity(
 export async function getPost(id: string): Promise<Post | null> {
   const data = await request("post", { id })
   return data && toPost(data.post_view)
+}
+
+export async function getVideo(file: string): Promise<Blob | null> {
+  if (!/^[\w-]+\.\w+$/.test(file)) {
+    return null
+  }
+
+  const response = await fetch(`https://${host}/pictrs/image/${file}`)
+  if (response.ok) {
+    const isVideo = response.headers.get("Content-Type")?.startsWith("video/")
+    return isVideo ? response.blob() : null
+  }
+
+  if (response.status === 404) {
+    return null
+  }
+
+  throw new Error(`Request for video failed with status ${response.status}`)
 }

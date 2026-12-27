@@ -7,6 +7,7 @@ const links = [
   "letsnotmeet@sopuli.xyz",
   "keepwriting",
   "nostalgia@lemmy.ca",
+  "gonewildstories",
 ]
 
 export default links

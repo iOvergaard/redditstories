@@ -83,6 +83,8 @@ export async function getCommunity(
   const data = await request("post/list", {
     community_name: name,
     limit: String(postsPerPage),
+    // Otherwise adult communities look empty
+    show_nsfw: "true",
     ...(cursor && { page_cursor: cursor }),
   })
 

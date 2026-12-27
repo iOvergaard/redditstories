@@ -1,12 +1,12 @@
 const links = [
   "talesfromtechsupport",
-  "talesfromretail",
-  "perfecttiming",
-  "100yearsago",
-  "nostalgia",
   "tifu",
-  "justnomil",
-  "gonewildstories",
+  "shortstories@literature.cafe",
+  "offmychest",
+  "maliciouscompliance",
+  "letsnotmeet@sopuli.xyz",
+  "keepwriting",
+  "nostalgia@lemmy.ca",
 ]
 
 export default links

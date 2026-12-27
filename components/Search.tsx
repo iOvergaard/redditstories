@@ -10,8 +10,15 @@ export default function Search() {
   const onSearchSubmit = (event: any) => {
     event.preventDefault()
     const searchValue: string = event.target.search.value
-    const subreddit = encodeURIComponent(searchValue.toLowerCase().trim())
-    const formattedPath = `/r/${subreddit}`
+    // Also accept names written as /c/name, r/name or !name@server
+    const community = searchValue
+      .toLowerCase()
+      .trim()
+      .replace(/^(\/?[cr]\/|!)/, "")
+    const formattedPath = `/c/${encodeURIComponent(community).replace(
+      "%40",
+      "@",
+    )}`
     router.push(formattedPath, { forceOptimisticNavigation: true })
   }
 
@@ -21,7 +28,8 @@ export default function Search() {
         className={styles.search}
         type="search"
         name="search"
-        placeholder="Type subreddit..."
+        placeholder="Type community..."
+        required
       />
       <button>Go</button>
     </form>

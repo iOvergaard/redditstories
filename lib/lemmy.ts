@@ -1,0 +1,102 @@
+import "server-only"
+
+// Set in next.config.js
+const host = process.env.LEMMY_HOST as string
+
+export type Post = {
+  id: number
+  title: string
+  text?: string
+  author: string
+  published: string
+  url: string
+  commentsUrl: string
+  upvotes: number
+  comments: number
+  image?: string
+  video?: string
+}
+
+export type Community = {
+  posts: Post[]
+  nextCursor?: string
+}
+
+/**
+ * Returns null if Lemmy says that the thing does not exist and throws on any
+ * other failure, so that an outage is never mistaken for a missing page.
+ */
+async function request(path: string, params: Record<string, string>) {
+  const url = `https://${host}/api/v3/${path}?${new URLSearchParams(params)}`
+  console.log("[Lemmy] Making a request for", url)
+
+  const response = await fetch(url, { next: { revalidate: 300 } })
+  if (response.ok) {
+    return response.json()
+  }
+
+  const error = await response.json().catch(() => null)
+  if (response.status === 404 || error?.error === "couldnt_find_post") {
+    return null
+  }
+
+  throw new Error(`Request to Lemmy failed with status ${response.status}`)
+}
+
+/**
+ * Posts can link to files anywhere on the internet. The server downloads images
+ * to resize them, so only accept those that the Lemmy server itself is hosting.
+ */
+function isHosted(url?: string) {
+  return !!url?.startsWith(`https://${host}/`)
+}
+
+function toPost({ post, creator, counts }: any): Post {
+  const commentsUrl = `https://${host}/post/${post.id}`
+  const type = isHosted(post.url) ? post.url_content_type ?? "" : ""
+  // Lemmy makes its own thumbnail of images that are hosted elsewhere
+  const thumbnail = isHosted(post.thumbnail_url)
+    ? post.thumbnail_url
+    : undefined
+
+  return {
+    id: post.id,
+    title: post.name,
+    text: post.body,
+    author: creator.name,
+    published: post.published,
+    url: post.url ?? commentsUrl,
+    commentsUrl,
+    upvotes: counts.upvotes,
+    comments: counts.comments,
+    image: type.startsWith("image/") ? post.url : thumbnail,
+    video: type.startsWith("video/") ? post.url : undefined,
+  }
+}
+
+export async function getCommunity(
+  name: string,
+  cursor?: string,
+): Promise<Community | null> {
+  const data = await request("post/list", {
+    community_name: name,
+    limit: "25",
+    ...(cursor && { page_cursor: cursor }),
+  })
+
+  return (
+    data && {
+      posts: data.posts
+        .filter(
+          ({ post }: any) => !post.featured_community && !post.featured_local,
+        )
+        .map(toPost),
+      nextCursor: data.next_page,
+    }
+  )
+}
+
+export async function getPost(id: string): Promise<Post | null> {
+  const data = await request("post", { id })
+  return data && toPost(data.post_view)
+}

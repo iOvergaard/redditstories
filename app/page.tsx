@@ -16,7 +16,7 @@ export default function Home() {
       <ul className={styles.list}>
         {links.map(link => (
           <li key={link} className={styles.card}>
-            <Link href={`/r/${link}`}>{`/r/${link}`} →</Link>
+            <Link href={`/c/${link}`}>{`/c/${link}`} →</Link>
           </li>
         ))}
       </ul>

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s | RedditStories",
     default: "RedditStories",
   },
-  description: "Load textual subreddits very fast even on slow connections!",
+  description: "Load textual communities very fast even on slow connections!",
   manifest: "/manifest.json",
   themeColor: "#fff",
   appleWebApp: {

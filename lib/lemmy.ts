@@ -74,13 +74,15 @@ function toPost({ post, creator, counts }: any): Post {
   }
 }
 
+const postsPerPage = 25
+
 export async function getCommunity(
   name: string,
   cursor?: string,
 ): Promise<Community | null> {
   const data = await request("post/list", {
     community_name: name,
-    limit: "25",
+    limit: String(postsPerPage),
     ...(cursor && { page_cursor: cursor }),
   })
 
@@ -91,7 +93,9 @@ export async function getCommunity(
           ({ post }: any) => !post.featured_community && !post.featured_local,
         )
         .map(toPost),
-      nextCursor: data.next_page,
+      // Lemmy also returns a cursor for the page after the last one
+      nextCursor:
+        data.posts.length === postsPerPage ? data.next_page : undefined,
     }
   )
 }

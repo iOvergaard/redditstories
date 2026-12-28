@@ -93,8 +93,10 @@ export default function ReadingPlace({ path, page, total }: Props) {
       return
     }
 
-    // The back button and a reload go to the story that the address names
-    history.replaceState(null, "", href)
+    // The back button and a reload go to the story that the address names. With its
+    // own state, Next.js leaves this alone. Otherwise it stops opening a page that
+    // the reader has just tapped on.
+    history.replaceState(history.state, "", href)
     setPlace(path, {
       href,
       line,

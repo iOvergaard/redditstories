@@ -104,6 +104,8 @@ structure and an open API. The name is from the Reddit days.
   five seconds on a slow connection. Without it, the first story shows right away.
 - **Losing the place.** Try the back button, a reload, a second tab, an old link, a
   wrong number, the bare first page and a saved copy after changing `ReadingPlace`.
+  Try a tap on a link while the next page is slow as well. Next.js forgets the tap when
+  the address changes in the meantime, unless `replaceState` gets `history.state`.
 - **Next page.** It is rarely cached, so `NextPageLink` lets the server make it when
   the reader comes close. This downloads nothing, but a tap no longer takes seconds.
   It has no `prefetch`, or Vercel sends the page twice after a tap.

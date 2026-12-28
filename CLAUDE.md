@@ -72,6 +72,8 @@ structure and an open API. The name is from the Reddit days.
   Later episodes belong to The Register, so the last page links there. His site is
   small and has no HTTPS, so each episode is fetched at most once a month. It caches
   the story and not the answer, or a page with an error would stay for a month.
+  Episodes have a year and a number, but no date. The first one says that he is back,
+  as the author had ended the stories that he wrote on Usenet before 1995.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the
   phone where the reader stopped, up to the line. The shortcut continues there, and
   saving for offline starts there. Other communities open with their newest stories.

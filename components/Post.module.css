@@ -18,6 +18,16 @@
   font-size: 0.8em;
 }
 
+/* Close to the title, without moving it away from the story */
+.issue {
+  margin: 1.5rem 0 0;
+  font-size: 0.8em;
+}
+
+.issue + a h2 {
+  margin-top: 0.25rem;
+}
+
 /* Easier to tap, without moving the text */
 .byline a {
   padding: 0.5rem 0.25rem;

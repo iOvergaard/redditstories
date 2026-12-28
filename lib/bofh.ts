@@ -12,56 +12,8 @@ export const originalBofh = "original@bofharchive.com"
 
 // It does not answer over HTTPS
 const site = "http://www.bofharchive.com"
-
-// The author asks for this in https://dl.packetstormsecurity.net/mag/bofh/bofhfaq.html
-const credit =
-  "The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from bofharchive.com. In an FAQ from around 1995, the author wrote that the electronic rights are owned by Datamation magazine or its publishers."
-
-/** Each starts over, with other people in another place, so do not number them on */
-type Series = {
-  /** How many episodes each year has. The author does not plan to add more. */
-  episodesPerYear: [year: number, count: number][]
-  /** Shown instead of the year and the number of the episode */
-  edition?: string
-  credit: string
-  newer: Community["newer"]
-}
-
-const allSeries = new Map<string, Series>([
-  [
-    // The archive has these under 2000. The first was posted to alt.tasteless on
-    // 9 June 1992, and the author wrote in that FAQ that the last is from December 1995.
-    originalBofh,
-    {
-      episodesPerYear: [[2000, 21]],
-      edition: "between 1992 and 1995",
-      credit: `${credit} That archive has these under the year 2000, but they are the original stories, which began on Usenet in 1992.`,
-      newer: { href: `/c/${bofh}`, title: "Next series: 1995 to 1999" },
-    },
-  ],
-  [
-    bofh,
-    {
-      episodesPerYear: [
-        [1995, 15],
-        [1996, 42],
-        [1997, 40],
-        [1998, 37],
-        [1999, 27],
-      ],
-      credit,
-      newer: {
-        href: "https://www.theregister.com/offbeat/bofh/",
-        title: "Next series: The Register, from 2000",
-      },
-    },
-  ],
-])
-const episodesPerPage = 10
-
-export function isBofh(name: string) {
-  return allSeries.has(name)
-}
+// Made by a fan, for the early stories that the author's archive does not have
+const fanSite = "https://bofh.bjash.com"
 
 async function requestEpisode(year: number, episode: number): Promise<Post> {
   const file = `${year < 2000 ? `${year % 100}-` : year}${String(episode).padStart(2, "0")}`
@@ -99,35 +51,142 @@ const getEpisode = unstable_cache(requestEpisode, ["bofh"], {
   revalidate: 30 * 24 * 3600,
 })
 
+async function requestEarlyStory(file: string): Promise<Omit<Post, "id">> {
+  const url = `${fanSite}/bofh/${file}.html`
+  const response = await fetch(url, { cache: "no-store" })
+  if (!response.ok) {
+    throw new Error(`Request for ${url} failed with status ${response.status}`)
+  }
+
+  const html = await response.text()
+  const parts =
+    /<em><strong>([^<]+)<\/strong>.*?<hr noshade>(.*)<hr noshade>\s*<p align=center>/is
+  const [, title, story] = parts.exec(html) ?? []
+  if (!story) {
+    throw new Error(`No story found in ${url}`)
+  }
+
+  return {
+    title: title.trim(),
+    // An empty line would end the HTML and start Markdown
+    text: story.replace(/\s*[\r\n]\s*/g, "\n"),
+    author: "© Simon Travaglia",
+    url,
+    commentsUrl: url,
+  }
+}
+
+const getEarlyStory = unstable_cache(requestEarlyStory, ["bofh-early"], {
+  revalidate: 30 * 24 * 3600,
+})
+
+type Story = {
+  /** Shown instead of a date, which is not known */
+  edition: string
+  getPost: () => Promise<Omit<Post, "id">>
+}
+
+/** From the author's archive. The author does not plan to add more. */
+function episodes(
+  year: number,
+  first: number,
+  last: number,
+  edition?: string,
+): Story[] {
+  return Array.from({ length: last - first + 1 }, (_, index) => {
+    const episode = first + index
+    return {
+      edition: edition ?? `${year}, episode ${episode}`,
+      getPost: () => getEpisode(year, episode),
+    }
+  })
+}
+
+function earlyStories(edition: string, ...files: string[]): Story[] {
+  return files.map(file => ({ edition, getPost: () => getEarlyStory(file) }))
+}
+
+// The author asks for this in https://dl.packetstormsecurity.net/mag/bofh/bofhfaq.html
+const getCredit = (source: string) =>
+  `The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from ${source}. In an FAQ from around 1995, the author wrote that the electronic rights are owned by Datamation magazine or its publishers.`
+
+/** Each starts over, with other people in another place, so do not number them on */
+type Series = {
+  stories: Story[]
+  credit: string
+  newer: Community["newer"]
+}
+
+// The first with this name was posted to alt.tasteless on 9 June 1992, and the
+// author wrote in that FAQ that the last is from December 1995
+const beforeBofh = "1992 or earlier"
+const original = "between 1992 and 1995"
+
+const allSeries = new Map<string, Series>([
+  [
+    originalBofh,
+    {
+      // In the order of the fan's archive. The author's has these under 2000.
+      stories: [
+        ...earlyStories(beforeBofh, "genesis1", "genesis2", "genesis3"),
+        ...episodes(2000, 1, 13, original),
+        ...earlyStories(original, "bsmh1", "bsmh2"),
+        ...episodes(2000, 14, 15, original),
+        ...earlyStories(original, "bofb1", "bofb2"),
+        ...episodes(2000, 16, 21, original),
+      ],
+      credit: `${getCredit("bofharchive.com, and seven that are not there from bofh.bjash.com")} The author's archive has these under the year 2000, but they are the original stories, which began on Usenet.`,
+      newer: { href: `/c/${bofh}`, title: "Next series: 1995 to 1999" },
+    },
+  ],
+  [
+    bofh,
+    {
+      stories: [
+        ...episodes(1995, 1, 15),
+        ...episodes(1996, 1, 42),
+        ...episodes(1997, 1, 40),
+        ...episodes(1998, 1, 37),
+        ...episodes(1999, 1, 27),
+      ],
+      credit: getCredit("bofharchive.com"),
+      newer: {
+        href: "https://www.theregister.com/offbeat/bofh/",
+        title: "Next series: The Register, from 2000",
+      },
+    },
+  ],
+])
+const storiesPerPage = 10
+
+export function isBofh(name: string) {
+  return allSeries.has(name)
+}
+
 export async function getEpisodes(
   name: string,
   cursor = "1",
 ): Promise<Community | null> {
   const series = allSeries.get(name)
-  if (!series) {
-    return null
-  }
-
-  const episodes = series.episodesPerYear.flatMap(([year, count]) =>
-    Array.from({ length: count }, (_, index) => ({ year, episode: index + 1 })),
-  )
   const page = Number(cursor)
-  const start = (page - 1) * episodesPerPage
-  const shown = episodes.slice(start, start + episodesPerPage)
-  if (!(page >= 1) || !shown.length) {
+  const start = (page - 1) * storiesPerPage
+  const shown = series?.stories.slice(start, start + storiesPerPage)
+  if (!series || !(page >= 1) || !shown?.length) {
     return null
   }
 
-  const hasMore = start + episodesPerPage < episodes.length
+  const total = series.stories.length
+  const hasMore = start + storiesPerPage < total
   return {
     posts: await Promise.all(
-      shown.map(async ({ year, episode }, index) => ({
-        ...(await getEpisode(year, episode)),
+      shown.map(async ({ edition, getPost }, index) => ({
+        ...(await getPost()),
+        id: start + index + 1,
         number: start + index + 1,
-        edition: series.edition ?? `${year}, episode ${episode}`,
+        edition,
       })),
     ),
-    numbered: { total: episodes.length, perPage: episodesPerPage },
+    numbered: { total, perPage: storiesPerPage },
     nextCursor: hasMore ? String(page + 1) : undefined,
     newer: hasMore ? undefined : series.newer,
     credit: series.credit,

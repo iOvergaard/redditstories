@@ -74,7 +74,8 @@ structure and an open API. The name is from the Reddit days.
   the story and not the answer, or a page with an error would stay for a month.
   Episodes have a year and a number, but no date.
 - The original BOFH stories, which began on Usenet in 1992, are under 2000 on that site.
-  They have a page of their own, as the first one of 1995 says that he is back.
+  They have a page of their own, as the first one of 1995 says that he is back. Seven
+  that the author's site does not have come from the archive of a fan.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the
   phone where the reader stopped, up to the line. The shortcut continues there, and
   saving for offline starts there. Other communities open with their newest stories.

@@ -17,10 +17,14 @@ login, voting, posting or database.
    Medium.com: the fonts, sizes, line heights, letter spacing, justified text and
    hyphenation in `app/global.css`, `components/Post.module.css` and
    `components/PostText.module.css`. Preserve it, also when improving other
-   things, and ask before changing any of it.
+   things, and ask before changing any of it. The letters are large on purpose, as
+   the app is also for reading in bed.
 
 It is also a playground for new Next.js features, so trying one is welcome when
 it helps with the points above.
+
+Communities with pictures, GIFs and videos have no shortcuts, but have to keep
+working well. They are part of the playground, so include them when testing.
 
 ## Background
 

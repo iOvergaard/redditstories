@@ -11,9 +11,8 @@ type Props = ImageData & {
 }
 
 async function getPlaceholder(src: string) {
-  // Even thumbnails can be many megabytes, so ask Lemmy for a small version.
-  // Not of GIFs, as it can spend ten seconds on one and then fail.
-  const url = src.endsWith(".gif") ? src : `${src}?format=webp&thumbnail=256`
+  // Even thumbnails can be many megabytes, so ask Lemmy for a small version
+  const url = `${src}?format=webp&thumbnail=256`
   // One slow image should not hold up the page until Vercel stops it
   const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
   if (!response.ok) {
@@ -64,19 +63,24 @@ export default async function PostImage({
     )
   }
 
+  if (!originalImage) {
+    return null
+  }
+
   // The browser does not load a lazy image until its details are opened
+  const { host, pathname } = new URL(originalImage)
   return (
-    originalImage && (
-      <details>
-        <summary>Show image from {new URL(originalImage).host}</summary>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Next.js only optimises images from known servers */}
-        <img
-          src={originalImage}
-          alt={alt}
-          loading="lazy"
-          style={{ width: "100%", height: "auto" }}
-        />
-      </details>
-    )
+    <details>
+      <summary>
+        Show {pathname.endsWith(".gif") ? "GIF" : "image"} from {host}
+      </summary>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Next.js only optimises images from known servers */}
+      <img
+        src={originalImage}
+        alt={alt}
+        loading="lazy"
+        style={{ width: "100%", height: "auto" }}
+      />
+    </details>
   )
 }

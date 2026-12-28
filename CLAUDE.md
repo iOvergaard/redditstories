@@ -55,8 +55,9 @@ structure and an open API. The name is from the Reddit days.
 - Pages are cached for five minutes after their first visit.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
-  shows them when the connection fails or takes more than five seconds. Videos
-  and images from other servers are not saved.
+  shows them when the connection fails or takes more than five seconds. Videos,
+  GIFs and images from other servers are not saved. Failed downloads are tried
+  three more times.
 
 ## Easy to break
 
@@ -72,11 +73,11 @@ structure and an open API. The name is from the Reddit days.
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".
 - **Images.** Anyone can post an image on Lemmy. The server only loads those that
-  `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. Others
-  are mostly large GIFs, which the browser loads after a tap.
+  `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. The
+  browser loads others after a tap, and all GIFs, as Next.js does not resize them.
 - **Images in text.** Lemmy has no galleries, so posts with several images have
   them in their text. `PostText` splits the text around them and shows them with
-  `PostImage`, like the main image, but GIFs wait for a tap. The sanitizer still removes every other `img`,
+  `PostImage`, like the main image. The sanitizer still removes every other `img`,
   or anyone could make the phone load images from any server.
 - **Placeholders.** Make them from the small versions that Lemmy offers. Originals
   and even some thumbnails are many megabytes each, and Vercel stopped image

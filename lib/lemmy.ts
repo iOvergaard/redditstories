@@ -77,21 +77,32 @@ function isHttps(url?: string) {
   return !!url?.startsWith("https://")
 }
 
+/**
+ * Next.js does not resize GIFs and one can be many megabytes, so the browser gets
+ * those after a tap. The copy on the Lemmy server often outlives the original.
+ */
+function describeImage(
+  hosted?: string,
+  original?: string,
+  thumbnail?: string,
+): Image {
+  return hosted?.endsWith(".gif")
+    ? { originalImage: hosted }
+    : { image: hosted, thumbnail, originalImage: original }
+}
+
 /** Describes an image in the text of a post */
 export function getImage(address: string): Image | null {
   const url = URL.parse(address)
   if (url?.protocol !== "https:") {
     return null
   }
-  // Next.js does not resize GIFs, and one can be more than 20 MB
-  const canResize =
-    url.href.startsWith(`https://${host}/pictrs/image/`) &&
-    !url.pathname.endsWith(".gif")
-  return {
-    // Without its options, as the server asks for other sizes
-    image: canResize ? url.origin + url.pathname : undefined,
-    originalImage: url.href,
-  }
+  const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
+  // Without its options, as the server asks for other sizes
+  return describeImage(
+    isLemmy ? url.origin + url.pathname : undefined,
+    url.href,
+  )
 }
 
 function toPost({ post, creator, counts }: any, server = host): Post {
@@ -115,9 +126,11 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     url: post.url ?? commentsUrl,
     commentsUrl,
     comments: counts.comments,
-    image: isImage && isHosted(post.url) ? post.url : thumbnail,
-    thumbnail,
-    originalImage: isImage && isHttps(post.url) ? post.url : undefined,
+    ...describeImage(
+      isImage && isHosted(post.url) ? post.url : thumbnail,
+      isImage && isHttps(post.url) ? post.url : undefined,
+      thumbnail,
+    ),
     // The browser plays videos directly, so they can come from anywhere. Those of
     // the Lemmy server go through app/pictrs, or they would not play on iPhones.
     video:

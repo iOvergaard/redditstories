@@ -48,7 +48,9 @@ export default async function PostImage({
     return (
       <Image
         alt={alt}
-        sizes="(max-width: 756px) 100vw, 756px"
+        // The sharpest phones look the same with two thirds of their pixels, and
+        // that is half the download
+        sizes="(min-resolution: 2.5dppx) and (max-width: 756px) 67vw, (max-width: 756px) 100vw, 756px"
         width={756}
         height={Math.round(756 / placeholder.aspectRatio)}
         style={{
@@ -59,6 +61,7 @@ export default async function PostImage({
         placeholder="blur"
         blurDataURL={placeholder.blurDataURL}
         preload={preload}
+        fetchPriority={preload ? "high" : undefined}
       />
     )
   }

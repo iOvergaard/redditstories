@@ -41,12 +41,16 @@ module.exports = {
   experimental: {
     // Wait for the connection to come back instead of failing
     useOffline: true,
+    // Show the page without waiting for its styles, which are small
+    inlineCss: true,
     // Do not let next dev tell coding agents to upgrade Next.js
     agentUpgrade: false,
   },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    // AVIF is about a quarter smaller than WebP
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [{ protocol: 'https', hostname: LEMMY_HOST }],
   },
   env: { LEMMY_HOST },

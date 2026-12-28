@@ -48,6 +48,9 @@ structure and an open API. The name is from the Reddit days.
   have, so the app reads everything from there, even when the other server is gone.
 - `lemmit.online` copied stories from Reddit until August 2026 and gets no new ones.
   Its communities are read from there, as `LEMMY_HOST` has few of its posts.
+  Its bot cut stories at 10,000 characters, which about three in ten reach. Those
+  say so and link to the rest. The author and full title are in the bot's intro,
+  which `describeArchive` takes out of the text.
 - Lemmy does not let anonymous visitors search for adult communities, so
   `findCommunities` also asks `fedinsfw.app`, and shows those that have a copy.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
@@ -67,6 +70,11 @@ structure and an open API. The name is from the Reddit days.
 - **Prefetching.** Next.js downloads cached pages behind all visible links in full,
   so lists of communities use `CommunityLink`. This only shows once the pages are
   cached, so visit them before measuring a download.
+- **Loading screens.** Do not add a `loading.tsx` or `Suspense` around stories.
+  Next.js then shows the loading screen until all stories have arrived, which was
+  five seconds on a slow connection. Without it, the first story shows right away.
+- **Next page.** It is rarely cached, so `NextPageLink` lets the server make it when
+  the reader comes close. This downloads nothing, but a tap no longer takes seconds.
 - **Time limit.** Vercel stopped pages after ten seconds, and Lemmy alone can take
   that long to answer. That is why the pages export `maxDuration`.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
@@ -98,7 +106,8 @@ structure and an open API. The name is from the Reddit days.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.
-- **Post text** is untrusted. It has to go through `sanitize-html`.
+- **Post text** is untrusted. It has to go through `sanitize-html`. Lemmy's
+  spoilers (`::: spoiler Title`) are not Markdown, so `PostText` adds them.
 
 ## Working on it
 

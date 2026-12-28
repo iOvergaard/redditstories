@@ -46,7 +46,7 @@ async function download(url: string, attempt = 0) {
     const response = await fetch(url, {
       cache: "no-store",
       // Without this, images come as PNG and JPEG, which are up to twice as large
-      headers: { Accept: "image/webp,*/*" },
+      headers: { Accept: "image/avif,image/webp,*/*" },
       signal: AbortSignal.timeout(60_000),
     })
     if (!response.ok) {

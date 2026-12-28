@@ -1,4 +1,4 @@
-import { bofh, getEpisodes } from "@/lib/bofh"
+import { getEpisodes, isBofh } from "@/lib/bofh"
 import "server-only"
 
 // Set in next.config.js
@@ -19,7 +19,7 @@ const moved = new Map([
 
 /** Archives get no new stories */
 export function isArchive(name: string) {
-  return name.endsWith(archiveSuffix) || name === bofh
+  return name.endsWith(archiveSuffix) || isBofh(name)
 }
 
 /** Finds the servers that have a community and the name that they use */
@@ -66,8 +66,8 @@ export type Post = Image & {
 export type Community = {
   posts: Post[]
   nextCursor?: string
-  /** Where the stories continue after the last page */
-  newerUrl?: string
+  /** What to read after the last page */
+  newer?: { href: string; title: string }
   /** What the author asks to show with the stories */
   credit?: string
   /** When the stories have numbers and so have the pages */
@@ -257,8 +257,8 @@ export async function getCommunity(
   name: string,
   cursor?: string,
 ): Promise<Community | null> {
-  if (name === bofh) {
-    return getEpisodes(cursor)
+  if (isBofh(name)) {
+    return getEpisodes(name, cursor)
   }
 
   const [servers, community] = locate(name)

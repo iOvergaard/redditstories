@@ -7,7 +7,11 @@ type Shortcut = {
 const links: Shortcut[] = [
   { name: "talesfromtechsupport@lemmit.online", title: "Tech support tales" },
   { name: "talesfromretail@lemmit.online", title: "Retail tales" },
-  { name: "bofh@bofharchive.com", title: "BOFH" },
+  {
+    name: "original@bofharchive.com",
+    title: "BOFH, the original stories",
+  },
+  { name: "bofh@bofharchive.com", title: "BOFH, 1995 to 1999" },
   { name: "talesfromtechsupport" },
   { name: "tifu" },
   { name: "bestofinternetupdates" },

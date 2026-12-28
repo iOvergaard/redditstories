@@ -9,6 +9,8 @@ export type Place = {
   /** The page and the story on it */
   href: string
   title: string
+  /** How much of the story was above the reader, from 0 to 1 */
+  line?: number
   /** Like "story 312 of 1,015", which the reader can enter on another device */
   position?: string
 }
@@ -24,8 +26,18 @@ function read(path: string) {
   }
 }
 
-export function getPlace(path: string): Place | null {
-  return JSON.parse(read(path) ?? "null")
+function parse(json: string | null): Place | null {
+  try {
+    const place = JSON.parse(json ?? "null")
+    return typeof place?.href === "string" ? place : null
+  } catch {
+    // It is damaged, and the reader can not repair it
+    return null
+  }
+}
+
+export function getPlace(path: string) {
+  return parse(read(path))
 }
 
 // Components on the page that show a place
@@ -40,22 +52,16 @@ export function setPlace(path: string, place: Place) {
   listeners.forEach(onChange => onChange())
 }
 
-export function forgetPlace(path: string) {
-  try {
-    localStorage.removeItem(getKey(path))
-  } catch {
-    // Then there is nothing to forget
-  }
-  listeners.forEach(onChange => onChange())
-}
-
 function subscribe(onChange: () => void) {
   listeners.add(onChange)
   // The back button can show a page as it was when the reader left it
   window.addEventListener("pageshow", onChange)
+  // The reader went on in another tab
+  window.addEventListener("storage", onChange)
   return () => {
     listeners.delete(onChange)
     window.removeEventListener("pageshow", onChange)
+    window.removeEventListener("storage", onChange)
   }
 }
 
@@ -65,5 +71,5 @@ export function usePlace(path: string): Place | null {
     () => read(path),
     () => null,
   )
-  return JSON.parse(place ?? "null")
+  return parse(place)
 }

@@ -17,10 +17,34 @@ export const metadata: Metadata = {
 // Lemmy can take more than the ten seconds that Vercel allows by default
 export const maxDuration = 30
 
+/** Finds the page in this app for the address of a community, post or comment */
+function findPath(query: string) {
+  const url = URL.parse(query)
+  const isHost = url?.host === process.env.LEMMY_HOST
+  // Other servers have other numbers for the same post
+  const post = /^\/(post|comment)\/\d+/.exec(url?.pathname ?? "")
+  if (post && isHost) {
+    return post[0]
+  }
+
+  const [, type, name] = /^\/([cr])\/([^/]+)/.exec(url?.pathname ?? "") ?? []
+  if (!name) {
+    return null
+  }
+  // Reddit addresses find the community with the same name
+  const isFull = isHost || type === "r" || name.includes("@")
+  return `/c/${name}${isFull ? "" : `@${url?.host}`}`.toLowerCase()
+}
+
 export default async function Page({ searchParams }: Props) {
   const query = String((await searchParams).q ?? "").trim()
   if (!query) {
     redirect("/")
+  }
+
+  const path = findPath(query)
+  if (path) {
+    redirect(path)
   }
 
   // Go straight to names written as /c/name, r/name, !name@server or name@server

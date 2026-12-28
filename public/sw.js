@@ -5,6 +5,10 @@
 const patience = 5000
 let gaveUpAt = 0
 
+// The server stops after thirty seconds, so nothing comes after that
+const maxPatience = 35_000
+let failedAt = 0
+
 self.addEventListener("install", () => self.skipWaiting())
 self.addEventListener("activate", event =>
   event.waitUntil(self.clients.claim()),
@@ -34,15 +38,23 @@ async function answer(request) {
     return saved
   }
 
+  const isPage = request.mode === "navigate" || request.headers.has("RSC")
+  if (!saved && !isPage) {
+    return fetch(request)
+  }
+
   try {
-    const response = fetch(request)
-    if (!saved) {
-      return await response
-    }
+    // After a failure, Next.js asks again in the normal way
+    const hasFailed =
+      request.mode === "navigate" && Date.now() - failedAt < 1000
     const timeout = new Promise((_, reject) =>
-      setTimeout(reject, patience, new Error("The connection is too slow")),
+      setTimeout(
+        reject,
+        saved ? patience : hasFailed ? 0 : maxPatience,
+        new Error("The connection is too slow"),
+      ),
     )
-    return await Promise.race([response, timeout])
+    return await Promise.race([fetch(request), timeout])
   } catch (error) {
     // Next.js loads the page in the normal way when it gets HTML here
     if (saved) {
@@ -50,8 +62,8 @@ async function answer(request) {
       return request.method === "HEAD" ? new Response() : saved
     }
 
-    const isPage = request.mode === "navigate" || request.headers.has("RSC")
-    if (!isPage || !(await caches.match("/saved", { ignoreVary: true }))) {
+    failedAt = Date.now()
+    if (!(await caches.match("/saved", { ignoreVary: true }))) {
       throw error
     }
     return request.mode === "navigate"

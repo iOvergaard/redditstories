@@ -22,6 +22,8 @@ export type SavedCommunity = {
   savedAt: number
 }
 
+class NotFound extends Error {}
+
 export async function getSaved(): Promise<SavedCommunity[]> {
   const names = (await caches.keys()).filter(name => name.startsWith(prefix))
   const saved = await Promise.all(
@@ -29,7 +31,10 @@ export async function getSaved(): Promise<SavedCommunity[]> {
       const cache = await caches.open(name)
       const response = await cache.match(infoKey)
       if (!response) {
-        // The cache is not complete
+        // It is not complete. Nobody is saving it anymore after an hour.
+        if (Date.now() - Number(name.split(":").pop()) > 3600_000) {
+          await caches.delete(name)
+        }
         return []
       }
       const info: SavedCommunity = await response.json()
@@ -54,13 +59,15 @@ export async function removeSaved(path: string, except?: string) {
 async function download(url: string, attempt = 0) {
   try {
     const response = await fetch(url, {
-      cache: "no-store",
+      // The name of scripts and styles changes with their content
+      cache: url.startsWith("/_next/static/") ? "default" : "no-store",
       // Without this, images come as PNG and JPEG, which are up to twice as large
       headers: { Accept: "image/avif,image/webp,*/*" },
       signal: AbortSignal.timeout(60_000),
     })
     if (!response.ok) {
-      throw new Error(
+      const Failure = response.status === 404 ? NotFound : Error
+      throw new Failure(
         `Request for ${url} failed with status ${response.status}`,
       )
     }
@@ -68,7 +75,7 @@ async function download(url: string, attempt = 0) {
     const { size } = await response.clone().blob()
     return { response, size }
   } catch (error) {
-    if (attempt === retryAfter.length) {
+    if (error instanceof NotFound || attempt === retryAfter.length) {
       throw error
     }
     await new Promise(resolve =>
@@ -108,7 +115,15 @@ export async function saveCommunity(
     await Promise.all(
       [...files].map(async file => {
         const existing = await caches.match(file)
-        return existing ? cache.put(file, existing) : save(file)
+        if (existing) {
+          return cache.put(file, existing)
+        }
+        await save(file).catch(error => {
+          // The text of a story can look like the name of a file
+          if (!(error instanceof NotFound)) {
+            throw error
+          }
+        })
       }),
     )
 
@@ -136,7 +151,9 @@ export async function saveCommunity(
         )
       }
 
-      next = html.querySelector('a[href*="?pageCursor="]')?.getAttribute("href")
+      next = html
+        .querySelector('main > article > footer a[href*="?pageCursor="]')
+        ?.getAttribute("href")
     }
 
     // The app starts at the first, and the service worker shows the second for

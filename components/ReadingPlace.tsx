@@ -1,8 +1,13 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from "react"
 import Link from "next/link"
-import { setPlace, usePlace } from "@/lib/place"
+import { getPlace, setPlace, usePlace, type Place } from "@/lib/place"
 
 type Props = {
   path: string
@@ -17,6 +22,10 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange)
 }
 
+const getStory = (href = "") => Number(href.split("#story-")[1])
+const getPage = (href: string) =>
+  Number(/pageCursor=(\d+)/.exec(href)?.[1] ?? 1)
+
 /** Remembers which story the reader is at, see lib/place.ts */
 export default function ReadingPlace({ path, page, total }: Props) {
   const place = usePlace(path)
@@ -27,48 +36,110 @@ export default function ReadingPlace({ path, page, total }: Props) {
     () => location.hash,
     () => "",
   )
-  // Opening the first page, such as from a bookmark, should not lose the place,
-  // unless the address names a story or says to start again
-  const isElsewhere =
-    page === path && !!place && !place.href.startsWith(`${path}#`) && !hash
 
-  useEffect(() => {
-    if (isElsewhere) {
+  // Opening a page that the reader had before, such as from a bookmark or a saved
+  // copy, should not lose the place, unless the address names a story or says to
+  // start again
+  const isBehind = (place: Place, hash: string) =>
+    !hash &&
+    (total
+      ? getPage(place.href) >= getPage(page)
+      : page === path || place.href.split("#")[0] === page)
+
+  // The address leads to the start of the story, so go on to the line
+  useLayoutEffect(() => {
+    const { href, line } = getPlace(path) ?? {}
+    if (!hash || !line || href !== page + hash) {
+      return
+    }
+    // After Next.js has scrolled to the story, and before the reader sees it
+    const frame = requestAnimationFrame(() => {
+      const story = document.getElementById(hash.slice(1))
+      const { top, height } = story?.getBoundingClientRect() ?? new DOMRect()
+      // Otherwise the browser went to the line itself, or the reader is reading
+      if (Math.abs(top) < 50) {
+        scrollBy(0, top + line * height - innerHeight / 4)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [path, page, hash])
+
+  const remember = useEffectEvent((story: Element, start: number) => {
+    const old = getPlace(path)
+    if (old && isBehind(old, location.hash)) {
       return
     }
 
+    const href = `${page}#${story.id}`
+    const { top, height } = story.getBoundingClientRect()
+    const line = (innerHeight / 4 - top) / height
+    // The reader goes to the top of the page to save it
+    const isAtTop = scrollY < innerHeight / 2
+    const isNamed = location.hash === `#${story.id}`
+
+    if (isNamed && old?.href === href) {
+      const moved = Math.abs(line - (old.line ?? 0)) * height
+      if (!isAtTop && moved > 20) {
+        setPlace(path, { ...old, line })
+      }
+      return
+    }
+
+    // An old link or a wrong number should not lose a later place, so wait until
+    // the reader is reading there
+    const isReading = !isAtTop && Math.abs(scrollY - start) > innerHeight / 2
+    const isLater = !old || (!!total && getStory(href) > getStory(old.href))
+    if (!isReading && !(isNamed && isLater)) {
+      return
+    }
+
+    // The back button and a reload go to the story that the address names
+    history.replaceState(null, "", href)
+    setPlace(path, {
+      href,
+      line,
+      title: story.querySelector("h2")?.textContent ?? "",
+      position: total
+        ? `story ${getStory(href).toLocaleString("en")} of ${total.toLocaleString("en")}`
+        : undefined,
+    })
+  })
+
+  useEffect(() => {
+    // Where the address leads to
+    const named = document.getElementById(location.hash.slice(1))
+    const start = named ? named.getBoundingClientRect().top + scrollY : 0
     let previous: Element | null | undefined
-    let remembered: Element | undefined
     const timer = setInterval(() => {
-      // The story that is a quarter of the screen from the top. The reader goes to
-      // the top of the page to save it, which should not lose the place.
-      const story =
-        scrollY > innerHeight / 2
-          ? document
-              .elementFromPoint(innerWidth / 2, innerHeight / 4)
-              ?.closest("article[id]")
-          : null
+      // The story that is a quarter of the screen from the top
+      const story = document
+        .elementFromPoint(innerWidth / 2, innerHeight / 4)
+        ?.closest("article[id]")
       // Seen twice, so the reader does not just scroll past it
-      if (story && story === previous && story !== remembered) {
-        const number = Number(story.id.replace("story-", ""))
-        setPlace(path, {
-          href: `${page}#${story.id}`,
-          title: story.querySelector("h2")?.textContent ?? "",
-          position: total
-            ? `story ${number.toLocaleString("en")} of ${total.toLocaleString("en")}`
-            : undefined,
-        })
-        remembered = story
+      if (story && story === previous) {
+        remember(story, start)
       }
       previous = story
     }, 1500)
     return () => clearInterval(timer)
-  }, [path, page, total, isElsewhere])
+  }, [path, page])
 
   return (
-    isElsewhere && (
+    place &&
+    isBehind(place, hash) && (
       <p style={{ textAlign: "center" }}>
-        <Link href={place.href} prefetch={false}>
+        <Link
+          href={place.href}
+          prefetch={false}
+          onClick={event => {
+            // Next.js does not tell when only the story in the address changes
+            const [placePage, story] = place.href.split("#")
+            if (placePage === page) {
+              event.preventDefault()
+              location.hash = story
+            }
+          }}
+        >
           Continue at {place.position && `${place.position}, `}“{place.title}”
         </Link>
       </p>

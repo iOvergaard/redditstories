@@ -31,7 +31,7 @@ export default async function PostImage({
   image,
   thumbnail,
   originalImage,
-  alt = "",
+  alt,
   preload,
 }: Props) {
   // The thumbnail has the same proportions and is usually much smaller
@@ -44,10 +44,17 @@ export default async function PostImage({
       return null
     }))
 
+  // Is also what the browser shows when an image is gone
+  const original = originalImage ? new URL(originalImage) : undefined
+  const kind = original?.pathname.endsWith(".gif") ? "GIF" : "image"
+  const source = original && `${kind} from ${original.host}`
+
   if (image && placeholder) {
-    return (
+    // Lemmy only has a small copy of images on other servers
+    const isCopy = !!original && image === thumbnail && image !== originalImage
+    const picture = (
       <Image
-        alt={alt}
+        alt={alt || (isCopy ? `Open ${source}` : "")}
         // The sharpest phones look the same with two thirds of their pixels, and
         // that is half the download
         sizes="(min-resolution: 2.5dppx) and (max-width: 756px) 67vw, (max-width: 756px) 100vw, 756px"
@@ -64,23 +71,27 @@ export default async function PostImage({
         fetchPriority={preload ? "high" : undefined}
       />
     )
+    return isCopy ? (
+      <a target="_blank" rel="noopener noreferrer" href={original.href}>
+        {picture}
+      </a>
+    ) : (
+      picture
+    )
   }
 
-  if (!originalImage) {
+  if (!original) {
     return null
   }
 
   // The browser does not load a lazy image until its details are opened
-  const { host, pathname } = new URL(originalImage)
   return (
     <details>
-      <summary>
-        Show {pathname.endsWith(".gif") ? "GIF" : "image"} from {host}
-      </summary>
+      <summary>Show {source}</summary>
       {/* eslint-disable-next-line @next/next/no-img-element -- Next.js only optimises images from known servers */}
       <img
-        src={originalImage}
-        alt={alt}
+        src={original.href}
+        alt={alt || source}
         loading="lazy"
         style={{ width: "100%", height: "auto" }}
       />

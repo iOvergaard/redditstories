@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import styles from "./GoToStory.module.css"
-import { forgetPlace } from "@/lib/place"
 
 type Props = {
   path: string
@@ -19,8 +18,6 @@ export default function GoToStory({ path, total, perPage }: Props) {
   const open = (form: FormData) => {
     const number = Number(form.get("number"))
     const page = Math.ceil(number / perPage)
-    // The reader wants to continue from here instead
-    forgetPlace(path)
     startTransition(() =>
       router.push(
         `${path}${page > 1 ? `?pageCursor=${page}` : ""}#story-${number}`,

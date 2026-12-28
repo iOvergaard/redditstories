@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache"
 import type { Community, Post } from "@/lib/lemmy"
 
 /**
@@ -29,11 +30,10 @@ const episodes = episodesPerYear.flatMap(([year, count]) =>
 )
 const episodesPerPage = 10
 
-async function getEpisode(year: number, episode: number): Promise<Post> {
+async function requestEpisode(year: number, episode: number): Promise<Post> {
   const file = `${year < 2000 ? `${year % 100}-` : year}${String(episode).padStart(2, "0")}`
   const url = `${site}/${year}/bastard${file}.html`
-  // They do not change, so do not bother that server more than once a month
-  const response = await fetch(url, { next: { revalidate: 30 * 24 * 3600 } })
+  const response = await fetch(url, { cache: "no-store" })
   if (!response.ok) {
     throw new Error(`Request for ${url} failed with status ${response.status}`)
   }
@@ -60,6 +60,12 @@ async function getEpisode(year: number, episode: number): Promise<Post> {
     commentsUrl: url,
   }
 }
+
+// They do not change, so do not bother that server more than once a month. This
+// caches the story and not the answer, which can also be a page with an error.
+const getEpisode = unstable_cache(requestEpisode, ["bofh"], {
+  revalidate: 30 * 24 * 3600,
+})
 
 export async function getEpisodes(cursor = "1"): Promise<Community | null> {
   const page = Number(cursor)

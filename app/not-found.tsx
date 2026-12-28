@@ -7,6 +7,11 @@ export default function NotFound() {
         <h1>Not Found</h1>
       </Link>
       <p>Could not find requested resource</p>
+      <p>
+        <Link href="/" prefetch={false}>
+          ← RedditStories
+        </Link>
+      </p>
     </>
   )
 }

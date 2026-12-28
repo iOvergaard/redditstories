@@ -43,6 +43,7 @@ structure and an open API. The name is from the Reddit days.
 | `/c/name`             | `app/c/[...slugs]/page.tsx`        | A community, also `/c/name@server`    |
 | `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
 | `/post/123`           | `app/post/[id]/page.tsx`           | One post                              |
+| `/comment/123`        | `app/comment/[id]/page.tsx`        | Opens the post it belongs to          |
 | `/search?q=`          | `app/search/page.tsx`              | Communities on all servers            |
 | `/saved`              | `app/saved/page.tsx`               | What is saved on this phone           |
 | `/r/name`             | `next.config.js`                   | Redirects to `/c/name`                |
@@ -69,10 +70,14 @@ structure and an open API. The name is from the Reddit days.
   whose old FAQ asks to show his name, his copyright and who owns the electronic
   rights, and to leave the text unchanged. Keep that credit on every page.
   Later episodes belong to The Register, so the last page links there. His site is
-  small and has no HTTPS, so each episode is fetched at most once a month.
+  small and has no HTTPS, so each episode is fetched at most once a month. It caches
+  the story and not the answer, or a page with an error would stay for a month.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the
-  phone where the reader stopped. The shortcut continues there, and saving for
-  offline starts there. Other communities open with their newest stories.
+  phone where the reader stopped, up to the line. The shortcut continues there, and
+  saving for offline starts there. Other communities open with their newest stories.
+- `ReadingPlace` keeps the address of the page at the story that is being read, so
+  the back button and a reload also return there. A place that is further on is only
+  replaced once the reader is reading elsewhere, and not by opening a page.
 - There is no account to restore a place from. `SendPlace` shares its address, which
   another device remembers after opening it. On iPhones that opens Safari and not
   the app on the Home Screen, so `GoToStory` opens a story by its number there.
@@ -93,8 +98,11 @@ structure and an open API. The name is from the Reddit days.
 - **Loading screens.** Do not add a `loading.tsx` or `Suspense` around stories.
   Next.js then shows the loading screen until all stories have arrived, which was
   five seconds on a slow connection. Without it, the first story shows right away.
+- **Losing the place.** Try the back button, a reload, a second tab, an old link, a
+  wrong number, the bare first page and a saved copy after changing `ReadingPlace`.
 - **Next page.** It is rarely cached, so `NextPageLink` lets the server make it when
   the reader comes close. This downloads nothing, but a tap no longer takes seconds.
+  It has no `prefetch`, or Vercel sends the page twice after a tap.
 - **Time limit.** Vercel stopped pages after ten seconds, and Lemmy alone can take
   that long to answer. That is why the pages export `maxDuration`.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
@@ -129,8 +137,9 @@ structure and an open API. The name is from the Reddit days.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.
-- **Post text** is untrusted. It has to go through `sanitize-html`. Lemmy's
-  spoilers (`::: spoiler Title`) are not Markdown, so `PostText` adds them.
+- **Post text** is untrusted. It has to go through `sanitize-html`, and a wide table
+  or much emphasis can keep the server busy until it stops, so `PostText` limits
+  both. Lemmy's spoilers (`::: spoiler Title`) are not Markdown, so it adds them.
 
 ## Working on it
 

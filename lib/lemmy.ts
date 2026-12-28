@@ -11,10 +11,11 @@ const archiveSuffix = `@${archiveHost}`
 
 // It no longer has these, but others kept their copies. A second server is for when
 // the first does not answer, and needs the same stories, or their numbers differ.
-const moved: Record<string, string[]> = {
-  "talesfromtechsupport@lemmit.online": ["discuss.tchncs.de", "reddthat.com"],
-  "talesfromretail@lemmit.online": ["infosec.pub"],
-}
+// Those of tech support are at most one apart.
+const moved = new Map([
+  ["talesfromtechsupport@lemmit.online", ["discuss.tchncs.de", "reddthat.com"]],
+  ["talesfromretail@lemmit.online", ["infosec.pub"]],
+])
 
 /** Archives get no new stories */
 export function isArchive(name: string) {
@@ -23,8 +24,9 @@ export function isArchive(name: string) {
 
 /** Finds the servers that have a community and the name that they use */
 function locate(name: string): [servers: string[], name: string] {
-  if (moved[name]) {
-    return [moved[name], name]
+  const servers = moved.get(name)
+  if (servers) {
+    return [servers, name]
   }
   return name.endsWith(archiveSuffix)
     ? [[archiveHost], name.slice(0, -archiveSuffix.length)]
@@ -37,6 +39,8 @@ export type Image = {
   thumbnail?: string
   /** For the browser to get when the server can not, mostly large GIFs */
   originalImage?: string
+  /** What the image shows, for people who cannot see it */
+  alt?: string
 }
 
 export type Post = Image & {
@@ -88,8 +92,14 @@ async function request(
     return response.json()
   }
 
+  // Without this, the answer is from something else, like a server in between
   const error = await response.json().catch(() => null)
-  if (response.status === 404 || error?.error === "couldnt_find_post") {
+  if (
+    error?.error &&
+    (response.status === 404 ||
+      ["couldnt_find_post", "couldnt_find_comment"].includes(error.error) ||
+      error.message === "Could not parse pagination token")
+  ) {
     return null
   }
 
@@ -122,11 +132,27 @@ function describeImage(
     : { image: hosted, thumbnail, originalImage: original }
 }
 
-/** Describes an image in the text of a post */
-export function getImage(address: string): Image | null {
+// Addresses with a query are left out, as those usually expire
+function isVideoFile(url?: string) {
+  return /\.(mp4|webm)$/i.test(url ?? "")
+}
+
+/**
+ * The browser plays videos directly, so they can come from anywhere. Those of the
+ * Lemmy server go through app/pictrs, or they would not play on iPhones.
+ */
+function getVideoSource(file: string) {
+  return file.replace(`https://${host}/pictrs/`, "/pictrs/")
+}
+
+/** Describes an image in the text of a post, which can also be a video */
+export function getMedia(address: string): (Image & { video?: string }) | null {
   const url = URL.parse(address)
   if (url?.protocol !== "https:") {
     return null
+  }
+  if (isVideoFile(url.href)) {
+    return { video: getVideoSource(url.href) }
   }
   const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
   // Without its options, as the server asks for other sizes
@@ -142,17 +168,15 @@ const videoSites =
 
 /** Finds the file of a video, or else the page to watch it on */
 function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
-  // Addresses with a query are left out, as those usually expire
-  const isFile = (url?: string) => /\.(mp4|webm)$/i.test(url ?? "")
   const type = post.url_content_type ?? ""
-  const isVideo = type ? type.startsWith("video/") : isFile(post.url)
+  const isVideo = type ? type.startsWith("video/") : isVideoFile(post.url)
   // For a page with a video, Lemmy often knows the file
-  const embed = isFile(post.embed_video_url) ? post.embed_video_url : undefined
+  const embed = isVideoFile(post.embed_video_url)
+    ? post.embed_video_url
+    : undefined
   const file = isVideo ? post.url : embed
   if (isHttps(file)) {
-    // The browser plays videos directly, so they can come from anywhere. Those of
-    // the Lemmy server go through app/pictrs, or they would not play on iPhones.
-    return { video: file.replace(`https://${host}/pictrs/`, "/pictrs/") }
+    return { video: getVideoSource(file) }
   }
 
   const page = URL.parse(post.url)
@@ -221,6 +245,7 @@ function toPost({ post, creator, counts }: any, server = host): Post {
       isImage && isHttps(post.url) ? post.url : undefined,
       thumbnail,
     ),
+    alt: post.alt_text,
     ...describeVideo(post),
     ...describeArchive(post, creator),
   }
@@ -238,7 +263,7 @@ export async function getCommunity(
 
   const [servers, community] = locate(name)
   // The cursors of Lemmy only work on the server that made them
-  const isNumbered = !!moved[name] && /^\d+$/.test(cursor ?? "1")
+  const isNumbered = moved.has(name) && /^\d{1,9}$/.test(cursor ?? "1")
   const page = Number(cursor ?? 1)
   let failure: unknown
 
@@ -300,9 +325,20 @@ export async function getCommunity(
   return null
 }
 
+// Lemmy fails on anything else, which would look like an outage
+function isId(id: string) {
+  return /^\d+$/.test(id) && Number(id) < 2 ** 31
+}
+
 export async function getPost(id: string): Promise<Post | null> {
-  const data = await request("post", { id })
+  const data = isId(id) ? await request("post", { id }) : null
   return data && toPost(data.post_view)
+}
+
+/** Finds the number of the post that a comment belongs to */
+export async function getPostOfComment(id: string): Promise<number | null> {
+  const data = isId(id) ? await request("comment", { id }) : null
+  return data && data.comment_view.comment.post_id
 }
 
 export async function getVideo(file: string): Promise<Blob | null> {
@@ -378,12 +414,15 @@ export async function findCommunities(
   const [data, archive, adultCommunities] = await Promise.all([
     request("search", { ...params, listing_type: "All" }),
     // The other results are still useful without these
-    request("search", { ...params, listing_type: "Local" }, archiveHost).catch(
-      error => {
-        console.error("Could not search the archive", error)
-        return null
-      },
-    ),
+    request(
+      "search",
+      { ...params, listing_type: "Local" },
+      archiveHost,
+      AbortSignal.timeout(5000),
+    ).catch(error => {
+      console.error("Could not search the archive", error)
+      return null
+    }),
     findAdultCommunities(query).catch(error => {
       console.error("Could not find adult communities", error)
       return []
@@ -391,7 +430,7 @@ export async function findCommunities(
   ])
 
   const words = query.toLowerCase()
-  const movedCommunities = Object.keys(moved).filter(name =>
+  const movedCommunities = [...moved.keys()].filter(name =>
     name.includes(words.replaceAll(" ", "")),
   )
 
@@ -399,7 +438,8 @@ export async function findCommunities(
   const copies = await Promise.all(
     [...movedCommunities, ...adultCommunities.slice(0, 20)].map(fullName => {
       const [[server], name] = locate(fullName)
-      return request("community", { name }, server).catch(() => null)
+      const signal = AbortSignal.timeout(5000)
+      return request("community", { name }, server, signal).catch(() => null)
     }),
   )
 

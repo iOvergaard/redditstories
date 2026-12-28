@@ -7,14 +7,16 @@ import type { Post as PostData } from "@/lib/lemmy"
 type Props = {
   post: PostData
   isFirst: boolean
+  /** The only post on the page, so its title is that of the page */
+  isPage?: boolean
 }
 
-export default function Post({ post, isFirst }: Props) {
+export default function Post({ post, isFirst, isPage }: Props) {
   return (
     <article className={styles.post} id={`story-${post.number ?? post.id}`}>
       <header>
         <a target="_blank" rel="noopener noreferrer" href={post.commentsUrl}>
-          <h2>{post.title}</h2>
+          <h2 aria-level={isPage ? 1 : undefined}>{post.title}</h2>
         </a>
       </header>
 

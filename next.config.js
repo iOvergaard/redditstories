@@ -75,6 +75,12 @@ module.exports = {
         destination: '/c/:name',
         permanent: false,
       },
+      {
+        // Lemmy uses this for a comment below a post
+        source: '/post/:id/:comment(\\d+)',
+        destination: '/post/:id',
+        permanent: false,
+      },
     ]
   },
   async headers() {

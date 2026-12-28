@@ -81,8 +81,9 @@ structure and an open API. The name is from the Reddit days.
   saving for offline starts there. Other communities open with their newest stories.
 - `ReadingPlace` keeps the address of the page at the story that is being read, so
   the back button and a reload also return there. A place that is further on is only
-  replaced once the reader is reading elsewhere, and not by opening a page. Only a tap
-  on "Next page" moves it right away, to the first story of that page.
+  replaced once the reader is reading elsewhere, and not by opening a page. Only
+  going on to the next page moves it right away, to the first story there. Going back
+  without reading there restores it.
 - There is no account to restore a place from. `SendPlace` shares its address, which
   another device remembers after opening it. On iPhones that opens Safari and not
   the app on the Home Screen, so `GoToStory` opens a story by its number there.

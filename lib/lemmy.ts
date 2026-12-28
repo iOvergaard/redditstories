@@ -64,6 +64,8 @@ export type Community = {
   nextCursor?: string
   /** Where the stories continue after the last page */
   newerUrl?: string
+  /** What the author asks to show with the stories */
+  credit?: string
   /** When the stories have numbers and so have the pages */
   numbered?: { total: number; perPage: number }
 }

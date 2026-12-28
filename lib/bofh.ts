@@ -11,6 +11,10 @@ export const bofh = "bofh@bofharchive.com"
 const site = "http://www.bofharchive.com"
 const newerUrl = "https://www.theregister.com/offbeat/bofh/"
 
+// The author asks for this in https://dl.packetstormsecurity.net/mag/bofh/bofhfaq.html
+const credit =
+  "The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from bofharchive.com. According to the author, the electronic rights are owned by Datamation magazine or its publishers."
+
 // The author does not plan to add more
 const episodesPerYear = [
   [1995, 15],
@@ -76,5 +80,6 @@ export async function getEpisodes(cursor = "1"): Promise<Community | null> {
     numbered: { total: episodes.length, perPage: episodesPerPage },
     nextCursor: hasMore ? String(page + 1) : undefined,
     newerUrl: hasMore ? undefined : newerUrl,
+    credit,
   }
 }

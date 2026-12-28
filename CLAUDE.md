@@ -64,7 +64,8 @@ structure and an open API. The name is from the Reddit days.
   `next.config.js`.
 - Pages are cached for five minutes after their first visit.
 - The Bastard Operator From Hell (`lib/bofh.ts`) comes from the site of its author,
-  whose old FAQ asks for his name and copyright to be shown and the text unchanged.
+  whose old FAQ asks to show his name, his copyright and who owns the electronic
+  rights, and to leave the text unchanged. Keep that credit on every page.
   Later episodes belong to The Register, so the last page links there. His site is
   small and has no HTTPS, so each episode is fetched at most once a month.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the

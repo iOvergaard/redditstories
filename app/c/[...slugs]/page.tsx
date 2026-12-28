@@ -72,6 +72,7 @@ export default async function Page({ params }: Props) {
       ) : (
         <p>This community has no posts</p>
       )}
+      {data.credit && <p className={styles.credit}>{data.credit}</p>}
       <footer className={styles.footer}>
         <Link href={path}>Refresh 🔃</Link>
         {!!data.nextCursor && (

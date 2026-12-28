@@ -64,6 +64,31 @@ export default function ReadingPlace({ path, page, total }: Props) {
     return () => cancelAnimationFrame(frame)
   }, [path, page, hash])
 
+  const save = (story: Element, line: number) => {
+    const href = `${page}#${story.id}`
+    // The back button and a reload go to the story that the address names. With its
+    // own state, Next.js leaves this alone. Otherwise it stops opening a page that
+    // the reader has just tapped on.
+    history.replaceState(history.state, "", href)
+    setPlace(path, {
+      href,
+      line,
+      title: story.querySelector("h2")?.textContent ?? "",
+      position: total
+        ? `story ${getStory(href).toLocaleString("en")} of ${total.toLocaleString("en")}`
+        : undefined,
+    })
+  }
+
+  // A tap on "Next page" says that the reader has finished the previous one, so do
+  // not wait until the reader scrolls
+  const arrive = useEffectEvent(() => {
+    const story = document.querySelector("article[id]")
+    if (story && !location.hash && getPlace(path)?.next === page) {
+      save(story, 0)
+    }
+  })
+
   const remember = useEffectEvent((story: Element, start: number) => {
     const old = getPlace(path)
     if (old && isBehind(old, location.hash)) {
@@ -93,21 +118,11 @@ export default function ReadingPlace({ path, page, total }: Props) {
       return
     }
 
-    // The back button and a reload go to the story that the address names. With its
-    // own state, Next.js leaves this alone. Otherwise it stops opening a page that
-    // the reader has just tapped on.
-    history.replaceState(history.state, "", href)
-    setPlace(path, {
-      href,
-      line,
-      title: story.querySelector("h2")?.textContent ?? "",
-      position: total
-        ? `story ${getStory(href).toLocaleString("en")} of ${total.toLocaleString("en")}`
-        : undefined,
-    })
+    save(story, line)
   })
 
   useEffect(() => {
+    arrive()
     // Where the address leads to
     const named = document.getElementById(location.hash.slice(1))
     const start = named ? named.getBoundingClientRect().top + scrollY : 0

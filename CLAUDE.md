@@ -70,6 +70,11 @@ structure and an open API. The name is from the Reddit days.
 - **Prefetching.** Next.js downloads cached pages behind all visible links in full,
   so lists of communities use `CommunityLink`. This only shows once the pages are
   cached, so visit them before measuring a download.
+- **Loading screens.** Do not add a `loading.tsx` or `Suspense` around stories.
+  Next.js then shows the loading screen until all stories have arrived, which was
+  five seconds on a slow connection. Without it, the first story shows right away.
+- **Next page.** It is rarely cached, so `NextPageLink` lets the server make it when
+  the reader comes close. This downloads nothing, but a tap no longer takes seconds.
 - **Time limit.** Vercel stopped pages after ten seconds, and Lemmy alone can take
   that long to answer. That is why the pages export `maxDuration`.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist

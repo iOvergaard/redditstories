@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
+import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import SaveButton from "@/components/SaveButton"
 import { getCommunity } from "@/lib/lemmy"
@@ -62,9 +63,9 @@ export default async function Page({ params }: Props) {
         {!!data.nextCursor && (
           <>
             &nbsp;|&nbsp;
-            <Link href={`/c/${community}?pageCursor=${data.nextCursor}`}>
-              Next page →
-            </Link>
+            <NextPageLink
+              href={`/c/${community}?pageCursor=${data.nextCursor}`}
+            />
           </>
         )}
       </footer>

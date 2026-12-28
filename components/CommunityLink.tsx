@@ -1,15 +1,9 @@
-"use client"
-
-import Link, { useLinkStatus } from "next/link"
+import Link from "next/link"
+import LinkArrow from "@/components/LinkArrow"
 
 type Props = {
   name: string
   children: React.ReactNode
-}
-
-function Arrow() {
-  const { pending } = useLinkStatus()
-  return pending ? "…" : "→"
 }
 
 /**
@@ -19,7 +13,7 @@ function Arrow() {
 export default function CommunityLink({ name, children }: Props) {
   return (
     <Link href={`/c/${name}`} prefetch={false}>
-      {children} <Arrow />
+      {children} <LinkArrow />
     </Link>
   )
 }

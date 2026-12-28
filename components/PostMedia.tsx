@@ -30,11 +30,20 @@ export default function PostMedia({ post, isFirst }: Props) {
   }
 
   return (
-    <PostImage
-      image={post.image}
-      thumbnail={post.thumbnail}
-      originalImage={post.originalImage}
-      preload={isFirst}
-    />
+    <>
+      <PostImage
+        image={post.image}
+        thumbnail={post.thumbnail}
+        originalImage={post.originalImage}
+        preload={isFirst}
+      />
+      {post.videoPage && (
+        <p>
+          <a target="_blank" rel="noopener noreferrer" href={post.videoPage}>
+            Watch on {new URL(post.videoPage).host.replace("www.", "")}
+          </a>
+        </p>
+      )}
+    </>
   )
 }

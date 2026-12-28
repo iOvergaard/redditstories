@@ -84,6 +84,9 @@ structure and an open API. The name is from the Reddit days.
   communities after ten seconds.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
+- **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.
+  The app plays the file when Lemmy knows it (`embed_video_url`), and otherwise
+  shows a link to the page.
 - **Videos on iPhones** only play when the server answers range requests, which
   other browsers do not need. `lemmy.world` does not, so `app/pictrs` does it.
 - **Offline.** The service worker is only registered when something is saved, so

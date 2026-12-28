@@ -110,7 +110,7 @@ function earlyStories(edition: string, ...files: string[]): Story[] {
 const getCredit = (source: string) =>
   `The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from ${source}. In an FAQ from around 1995, the author wrote that the electronic rights are owned by Datamation magazine or its publishers.`
 
-/** Each starts over, with other people in another place, so do not number them on */
+/** Apart, as the author's archive has the oldest stories after the newest */
 type Series = {
   stories: Story[]
   credit: string
@@ -151,8 +151,9 @@ const allSeries = new Map<string, Series>([
       ],
       credit: getCredit("bofharchive.com"),
       newer: {
-        href: "https://www.theregister.com/offbeat/bofh/",
-        title: "Next series: The Register, from 2000",
+        // The last story ends with a cliffhanger, and this one resolves it
+        href: "https://www.theregister.com/offbeat/2000/05/09/bofh-returns-from-the-dead/1134859",
+        title: "Continues on The Register",
       },
     },
   ],

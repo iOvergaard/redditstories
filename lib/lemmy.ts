@@ -15,7 +15,15 @@ function locate(name: string): [server: string, name: string] {
     : [host, name]
 }
 
-export type Post = {
+export type Image = {
+  /** Hosted by Lemmy, so the server can resize it */
+  image?: string
+  thumbnail?: string
+  /** For the browser to get when the server can not, mostly large GIFs */
+  originalImage?: string
+}
+
+export type Post = Image & {
   id: number
   title: string
   text?: string
@@ -24,9 +32,6 @@ export type Post = {
   url: string
   commentsUrl: string
   comments: number
-  image?: string
-  thumbnail?: string
-  originalImage?: string
   video?: string
 }
 
@@ -72,10 +77,30 @@ function isHttps(url?: string) {
   return !!url?.startsWith("https://")
 }
 
+/** Describes an image in the text of a post */
+export function getImage(address: string): Image | null {
+  const url = URL.parse(address)
+  if (url?.protocol !== "https:") {
+    return null
+  }
+  // Next.js does not resize GIFs, and one can be more than 20 MB
+  const canResize =
+    url.href.startsWith(`https://${host}/pictrs/image/`) &&
+    !url.pathname.endsWith(".gif")
+  return {
+    // Without its options, as the server asks for other sizes
+    image: canResize ? url.origin + url.pathname : undefined,
+    originalImage: url.href,
+  }
+}
+
 function toPost({ post, creator, counts }: any, server = host): Post {
   const commentsUrl = `https://${server}/post/${post.id}`
   const type = post.url_content_type ?? ""
-  const isImage = type.startsWith("image/")
+  // Lemmy does not always know the type of files on other servers
+  const isImage = type
+    ? type.startsWith("image/")
+    : /\.(jpe?g|png|gif|webp|avif)$/i.test(URL.parse(post.url)?.pathname ?? "")
   // Lemmy makes its own thumbnail of images that are hosted elsewhere
   const thumbnail = isHosted(post.thumbnail_url)
     ? post.thumbnail_url
@@ -92,7 +117,6 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     comments: counts.comments,
     image: isImage && isHosted(post.url) ? post.url : thumbnail,
     thumbnail,
-    // For the browser to get when the server can not, mostly large GIFs
     originalImage: isImage && isHttps(post.url) ? post.url : undefined,
     // The browser plays videos directly, so they can come from anywhere. Those of
     // the Lemmy server go through app/pictrs, or they would not play on iPhones.

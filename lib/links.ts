@@ -1,6 +1,7 @@
 const links = [
   "talesfromtechsupport",
   "tifu",
+  "bestofinternetupdates",
   "shortstories@literature.cafe",
   "offmychest",
   "maliciouscompliance",

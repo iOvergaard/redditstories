@@ -5,3 +5,11 @@
 .text pre {
   white-space: pre-wrap;
 }
+
+.image {
+  margin: 1em 0;
+}
+
+.image img {
+  display: block;
+}

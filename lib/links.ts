@@ -10,6 +10,10 @@ const links = [
   "gonewildstories",
   "erotic_stories@lemmynsfw.com",
   "eroticliterature@fedinsfw.app",
+  "nosleep@lemmit.online",
+  "tifu@lemmit.online",
+  "bestofredditorupdates@lemmit.online",
+  "gonewildstories@lemmit.online",
 ]
 
 export default links

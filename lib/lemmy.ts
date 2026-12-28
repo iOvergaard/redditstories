@@ -3,6 +3,18 @@ import "server-only"
 // Set in next.config.js
 const host = process.env.LEMMY_HOST as string
 
+// Copied stories from Reddit until August 2026. Other servers do not have most of
+// them, so its communities are read from the server itself.
+const archiveHost = "lemmit.online"
+
+/** Splits the name of a community into the server to ask and the name it uses */
+function locate(name: string): [server: string, name: string] {
+  const suffix = `@${archiveHost}`
+  return name.endsWith(suffix)
+    ? [archiveHost, name.slice(0, -suffix.length)]
+    : [host, name]
+}
+
 export type Post = {
   id: number
   title: string
@@ -28,8 +40,12 @@ export type Community = {
  * Returns null if Lemmy says that the thing does not exist and throws on any
  * other failure, so that an outage is never mistaken for a missing page.
  */
-async function request(path: string, params: Record<string, string>) {
-  const url = `https://${host}/api/v3/${path}?${new URLSearchParams(params)}`
+async function request(
+  path: string,
+  params: Record<string, string>,
+  server = host,
+) {
+  const url = `https://${server}/api/v3/${path}?${new URLSearchParams(params)}`
   console.log("[Lemmy] Making a request for", url)
 
   const response = await fetch(url, { next: { revalidate: 300 } })
@@ -57,8 +73,8 @@ function isHttps(url?: string) {
   return !!url?.startsWith("https://")
 }
 
-function toPost({ post, creator, counts }: any): Post {
-  const commentsUrl = `https://${host}/post/${post.id}`
+function toPost({ post, creator, counts }: any, server = host): Post {
+  const commentsUrl = `https://${server}/post/${post.id}`
   const type = post.url_content_type ?? ""
   const isImage = type.startsWith("image/")
   // Lemmy makes its own thumbnail of images that are hosted elsewhere
@@ -95,13 +111,18 @@ export async function getCommunity(
   name: string,
   cursor?: string,
 ): Promise<Community | null> {
-  const data = await request("post/list", {
-    community_name: name,
-    limit: String(postsPerPage),
-    // Otherwise adult communities look empty
-    show_nsfw: "true",
-    ...(cursor && { page_cursor: cursor }),
-  })
+  const [server, community] = locate(name)
+  const data = await request(
+    "post/list",
+    {
+      community_name: community,
+      limit: String(postsPerPage),
+      // Otherwise adult communities look empty
+      show_nsfw: "true",
+      ...(cursor && { page_cursor: cursor }),
+    },
+    server,
+  )
 
   return (
     data && {
@@ -109,7 +130,7 @@ export async function getCommunity(
         .filter(
           ({ post }: any) => !post.featured_community && !post.featured_local,
         )
-        .map(toPost),
+        .map((view: any) => toPost(view, server)),
       // Lemmy also returns a cursor for the page after the last one
       nextCursor:
         data.posts.length === postsPerPage ? data.next_page : undefined,
@@ -175,7 +196,6 @@ async function findAdultCommunities(query: string): Promise<string[]> {
 
   const { communities } = await response.json()
   return communities
-    .filter(({ counts }: any) => counts.post_count > 0)
     .sort((a: any, b: any) => b.counts.post_count - a.counts.post_count)
     .map(({ community }: any) => {
       const server = new URL(community.actor_id).host
@@ -187,15 +207,21 @@ async function findAdultCommunities(query: string): Promise<string[]> {
 export async function findCommunities(
   query: string,
 ): Promise<FoundCommunity[]> {
-  const [data, adultCommunities] = await Promise.all([
-    request("search", {
-      q: query,
-      type_: "Communities",
-      listing_type: "All",
-      sort: "TopAll",
-      limit: "50",
-    }),
+  const params = {
+    q: query,
+    type_: "Communities",
+    sort: "TopAll",
+    limit: "50",
+  }
+  const [data, archive, adultCommunities] = await Promise.all([
+    request("search", { ...params, listing_type: "All" }),
     // The other results are still useful without these
+    request("search", { ...params, listing_type: "Local" }, archiveHost).catch(
+      error => {
+        console.error("Could not search the archive", error)
+        return null
+      },
+    ),
     findAdultCommunities(query).catch(error => {
       console.error("Could not find adult communities", error)
       return []
@@ -204,9 +230,10 @@ export async function findCommunities(
 
   // Not all of them have a copy, and only Lemmy knows how many posts it has
   const copies = await Promise.all(
-    adultCommunities
-      .slice(0, 20)
-      .map(name => request("community", { name }).catch(() => null)),
+    adultCommunities.slice(0, 20).map(fullName => {
+      const [server, name] = locate(fullName)
+      return request("community", { name }, server).catch(() => null)
+    }),
   )
 
   const words = query.toLowerCase()
@@ -217,10 +244,12 @@ export async function findCommunities(
 
   const found: FoundCommunity[] = [
     ...data.communities,
+    // Replaces the incomplete copies that the Lemmy server has
+    ...(archive?.communities ?? []),
     ...copies.flatMap(copy => copy?.community_view ?? []),
   ].map(toFoundCommunity)
 
-  // Both can find the same community
+  // They can find the same community
   return [...new Map(found.map(item => [item.name, item])).values()]
     .filter(({ posts }) => posts > 0)
     .sort(

@@ -45,6 +45,8 @@ structure and an open API. The name is from the Reddit days.
   into the `Post` type that the components use.
 - Lemmy is spread over many servers. `LEMMY_HOST` keeps copies of what the others
   have, so the app reads everything from there, even when the other server is gone.
+- `lemmit.online` copied stories from Reddit until August 2026 and gets no new ones.
+  Its communities are read from there, as `LEMMY_HOST` has few of its posts.
 - Lemmy does not let anonymous visitors search for adult communities, so
   `findCommunities` also asks `fedinsfw.app`, and shows those that have a copy.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in

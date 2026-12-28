@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { setPlace, usePlace } from "@/lib/place"
 
@@ -12,16 +12,25 @@ type Props = {
   total?: number
 }
 
+function subscribe(onChange: () => void) {
+  window.addEventListener("hashchange", onChange)
+  return () => window.removeEventListener("hashchange", onChange)
+}
+
 /** Remembers which story the reader is at, see lib/place.ts */
 export default function ReadingPlace({ path, page, total }: Props) {
   const place = usePlace(path)
+  // Next.js changes the address after it renders the page, so reading it directly
+  // gives that of the previous page. React checks this again when it has changed.
+  const hash = useSyncExternalStore(
+    subscribe,
+    () => location.hash,
+    () => "",
+  )
   // Opening the first page, such as from a bookmark, should not lose the place,
   // unless the address names a story
   const isElsewhere =
-    page === path &&
-    !!place &&
-    !place.href.startsWith(`${path}#`) &&
-    !location.hash
+    page === path && !!place && !place.href.startsWith(`${path}#`) && !hash
 
   useEffect(() => {
     if (isElsewhere) {

@@ -9,6 +9,9 @@ const prefix = "saved:"
 const infoKey = "/saved-info"
 const maxPages = 4
 
+// Seconds to wait before each new attempt when a download fails
+const retryAfter = [1, 3, 9]
+
 export type SavedCommunity = {
   path: string
   stories: number
@@ -37,6 +40,34 @@ export async function removeSaved(path: string, except?: string) {
   )
 }
 
+/** Downloads a file, and tries again when the connection or the server fails */
+async function download(url: string, attempt = 0) {
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      // Without this, images come as PNG and JPEG, which are up to twice as large
+      headers: { Accept: "image/webp,*/*" },
+      signal: AbortSignal.timeout(60_000),
+    })
+    if (!response.ok) {
+      throw new Error(
+        `Request for ${url} failed with status ${response.status}`,
+      )
+    }
+    // Read all of it, as the connection can also fail halfway
+    const { size } = await response.clone().blob()
+    return { response, size }
+  } catch (error) {
+    if (attempt === retryAfter.length) {
+      throw error
+    }
+    await new Promise(resolve =>
+      setTimeout(resolve, retryAfter[attempt] * 1000),
+    )
+    return download(url, attempt + 1)
+  }
+}
+
 export async function saveCommunity(
   path: string,
   onProgress: Dispatch<string>,
@@ -51,18 +82,9 @@ export async function saveCommunity(
   let bytes = 0
 
   async function save(url: string, key = url) {
-    const response = await fetch(url, {
-      cache: "no-store",
-      // Without this, images come as PNG and JPEG, which are up to twice as large
-      headers: { Accept: "image/webp,*/*" },
-    })
-    if (!response.ok) {
-      throw new Error(
-        `Request for ${url} failed with status ${response.status}`,
-      )
-    }
-    bytes += (await response.clone().blob()).size
+    const { response, size } = await download(url)
     await cache.put(key, response.clone())
+    bytes += size
     return response
   }
 
@@ -88,15 +110,19 @@ export async function saveCommunity(
       const html: Document = await savePage(next)
       stories += html.querySelectorAll("article article").length
 
-      // The stories are still worth reading when an image is missing
-      await Promise.allSettled(
-        [...html.querySelectorAll('img[src^="/_next/image"]')].map(image => {
-          const url = new URL(image.getAttribute("src")!, location.origin)
-          const original = url.searchParams.get("url")!
-          const key = `/_next/image?${new URLSearchParams({ url: original })}`
-          return save(`${key}&w=828&q=75`, key)
-        }),
-      )
+      // A few at a time, so that each one finishes soon on a slow connection. The
+      // stories are still worth reading when an image is missing.
+      const images = [...html.querySelectorAll('img[src^="/_next/image"]')]
+      while (images.length) {
+        await Promise.allSettled(
+          images.splice(0, 8).map(image => {
+            const url = new URL(image.getAttribute("src")!, location.origin)
+            const original = url.searchParams.get("url")!
+            const key = `/_next/image?${new URLSearchParams({ url: original })}`
+            return save(`${key}&w=828&q=75`, key)
+          }),
+        )
+      }
 
       next = html.querySelector('a[href*="?pageCursor="]')?.getAttribute("href")
     }

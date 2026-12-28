@@ -7,8 +7,14 @@
   list-style: none;
 }
 
-.card a {
+.card > a {
   display: block;
   padding: 0.625rem 0;
+  text-decoration: underline;
+}
+
+.card small a {
+  display: inline-block;
+  padding: 0.375rem 0;
   text-decoration: underline;
 }

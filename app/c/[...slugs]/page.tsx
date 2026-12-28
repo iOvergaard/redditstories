@@ -4,8 +4,9 @@ import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
 import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
+import ReadingPlace from "@/components/ReadingPlace"
 import SaveButton from "@/components/SaveButton"
-import { getCommunity } from "@/lib/lemmy"
+import { getCommunity, isArchive } from "@/lib/lemmy"
 
 type Props = {
   params: Promise<{ slugs: string[] }>
@@ -43,13 +44,23 @@ export default async function Page({ params }: Props) {
     notFound()
   }
 
+  const path = `/c/${community}`
+  // Archives open where the reader stopped, which is rarely the first page
+  const isRemembered = isArchive(community) && data.posts.length > 0
+
   return (
     <article className={data.posts.length ? undefined : styles.empty}>
       <Link href="/" passHref>
         <h1 className={styles.title}>{community}</h1>
       </Link>
-      {!cursor && data.posts.length > 0 && (
-        <SaveButton path={`/c/${community}`} />
+      {isRemembered && (
+        <ReadingPlace
+          path={path}
+          page={cursor ? `${path}?pageCursor=${cursor}` : path}
+        />
+      )}
+      {(isRemembered || (!cursor && data.posts.length > 0)) && (
+        <SaveButton path={path} />
       )}
       {data.posts.length ? (
         data.posts.map((post, index) => (
@@ -59,13 +70,11 @@ export default async function Page({ params }: Props) {
         <p>This community has no posts</p>
       )}
       <footer className={styles.footer}>
-        <Link href={`/c/${community}`}>Refresh 🔃</Link>
+        <Link href={path}>Refresh 🔃</Link>
         {!!data.nextCursor && (
           <>
             &nbsp;|&nbsp;
-            <NextPageLink
-              href={`/c/${community}?pageCursor=${data.nextCursor}`}
-            />
+            <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
           </>
         )}
       </footer>

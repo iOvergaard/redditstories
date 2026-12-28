@@ -1,4 +1,6 @@
 const links = [
+  "talesfromtechsupport@lemmit.online",
+  "talesfromretail@lemmit.online",
   "talesfromtechsupport",
   "tifu",
   "bestofinternetupdates",

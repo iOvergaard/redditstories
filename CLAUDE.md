@@ -51,7 +51,10 @@ structure and an open API. The name is from the Reddit days.
 - Lemmy is spread over many servers. `LEMMY_HOST` keeps copies of what the others
   have, so the app reads everything from there, even when the other server is gone.
 - `lemmit.online` copied stories from Reddit until August 2026 and gets no new ones.
-  Its communities are read from there, as `LEMMY_HOST` has few of its posts.
+  Its communities are read from there, as `LEMMY_HOST` has few of its posts. It lost
+  some of them, like the tech support tales, so `moved` in `lib/lemmy.ts` lists two
+  servers for each that kept a copy. Their pages have numbers, as a cursor only works
+  on the server that made it.
   Its bot cut stories at 10,000 characters, which about three in ten reach. Those
   say so and link to the rest. The author and full title are in the bot's intro,
   which `describeArchive` takes out of the text.
@@ -60,6 +63,9 @@ structure and an open API. The name is from the Reddit days.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
   `next.config.js`.
 - Pages are cached for five minutes after their first visit.
+- Archives always start with the same stories, so `lib/place.ts` remembers on the
+  phone where the reader stopped. The shortcut continues there, and saving for
+  offline starts there. Other communities open with their newest stories.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,

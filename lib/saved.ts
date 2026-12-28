@@ -1,4 +1,5 @@
 import type { Dispatch } from "react"
+import { getPlace } from "@/lib/place"
 
 /**
  * Saves communities on the phone. Each one has its own cache with everything that
@@ -14,6 +15,8 @@ const retryAfter = [1, 3, 9]
 
 export type SavedCommunity = {
   path: string
+  /** The page to open, which is not always the first one */
+  start?: string
   stories: number
   bytes: number
   savedAt: number
@@ -22,13 +25,20 @@ export type SavedCommunity = {
 export async function getSaved(): Promise<SavedCommunity[]> {
   const names = (await caches.keys()).filter(name => name.startsWith(prefix))
   const saved = await Promise.all(
-    names.map(async name => (await caches.open(name)).match(infoKey)),
+    names.map(async (name): Promise<SavedCommunity[]> => {
+      const cache = await caches.open(name)
+      const response = await cache.match(infoKey)
+      if (!response) {
+        // The cache is not complete
+        return []
+      }
+      const info: SavedCommunity = await response.json()
+      const place = getPlace(info.path)
+      const isSaved = place && (await cache.match(place.href))
+      return [isSaved ? { ...info, start: place.href } : info]
+    }),
   )
-  // A cache without this is not complete
-  const infos: SavedCommunity[] = await Promise.all(
-    saved.flatMap(response => response?.json() ?? []),
-  )
-  return infos.sort((a, b) => b.savedAt - a.savedAt)
+  return saved.flat().sort((a, b) => b.savedAt - a.savedAt)
 }
 
 export async function removeSaved(path: string, except?: string) {
@@ -78,6 +88,8 @@ export async function saveCommunity(
 
   const name = `${prefix}${path}:${Date.now()}`
   const cache = await caches.open(name)
+  // Save what the reader has not read yet
+  const start = getPlace(path)?.href.split("#")[0] ?? path
   let stories = 0
   let bytes = 0
 
@@ -104,7 +116,7 @@ export async function saveCommunity(
   }
 
   try {
-    let next: string | null | undefined = path
+    let next: string | null | undefined = start
     for (let page = 1; next && page <= maxPages; page++) {
       onProgress(`Saving page ${page}…`)
       const html: Document = await savePage(next)
@@ -132,7 +144,8 @@ export async function saveCommunity(
     await savePage("/")
     await savePage("/saved")
 
-    const info: SavedCommunity = { path, stories, bytes, savedAt: Date.now() }
+    const savedAt = Date.now()
+    const info: SavedCommunity = { path, start, stories, bytes, savedAt }
     await cache.put(infoKey, Response.json(info))
     await removeSaved(path, name)
   } catch (error) {

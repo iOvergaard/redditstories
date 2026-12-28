@@ -6,13 +6,28 @@ const host = process.env.LEMMY_HOST as string
 // Copied stories from Reddit until August 2026. Other servers do not have most of
 // them, so its communities are read from the server itself.
 const archiveHost = "lemmit.online"
+const archiveSuffix = `@${archiveHost}`
 
-/** Splits the name of a community into the server to ask and the name it uses */
-function locate(name: string): [server: string, name: string] {
-  const suffix = `@${archiveHost}`
-  return name.endsWith(suffix)
-    ? [archiveHost, name.slice(0, -suffix.length)]
-    : [host, name]
+// It no longer has these, but others kept their copies. The second is for when the
+// first does not answer.
+const moved: Record<string, string[]> = {
+  "talesfromtechsupport@lemmit.online": ["discuss.tchncs.de", "reddthat.com"],
+  "talesfromretail@lemmit.online": ["infosec.pub", "poptalk.scrubbles.tech"],
+}
+
+/** Archives get no new stories */
+export function isArchive(name: string) {
+  return name.endsWith(archiveSuffix)
+}
+
+/** Finds the servers that have a community and the name that they use */
+function locate(name: string): [servers: string[], name: string] {
+  if (moved[name]) {
+    return [moved[name], name]
+  }
+  return isArchive(name)
+    ? [[archiveHost], name.slice(0, -archiveSuffix.length)]
+    : [[host], name]
 }
 
 export type Image = {
@@ -52,11 +67,12 @@ async function request(
   path: string,
   params: Record<string, string>,
   server = host,
+  signal?: AbortSignal,
 ) {
   const url = `https://${server}/api/v3/${path}?${new URLSearchParams(params)}`
   console.log("[Lemmy] Making a request for", url)
 
-  const response = await fetch(url, { next: { revalidate: 300 } })
+  const response = await fetch(url, { next: { revalidate: 300 }, signal })
   if (response.ok) {
     return response.json()
   }
@@ -160,6 +176,8 @@ function describeArchive(post: any, creator: any): Partial<Post> {
 
   const [{ length }, author, title] = intro
   return {
+    // The same on every server that has a copy
+    id: Number(/\d+$/.exec(post.ap_id)),
     text: body.slice(length).replace(archiveEnd, ""),
     author,
     restUrl: archiveEnd.exec(body)?.[1],
@@ -205,31 +223,53 @@ export async function getCommunity(
   name: string,
   cursor?: string,
 ): Promise<Community | null> {
-  const [server, community] = locate(name)
-  const data = await request(
-    "post/list",
-    {
-      community_name: community,
-      limit: String(postsPerPage),
-      // Otherwise adult communities look empty
-      show_nsfw: "true",
-      ...(cursor && { page_cursor: cursor }),
-    },
-    server,
-  )
+  const [servers, community] = locate(name)
+  // The cursors of Lemmy only work on the server that made them
+  const isNumbered = servers.length > 1 && /^\d+$/.test(cursor ?? "1")
+  const page = Number(cursor ?? 1)
+  let failure: unknown
 
-  return (
-    data && {
-      posts: data.posts
-        .filter(
-          ({ post }: any) => !post.featured_community && !post.featured_local,
-        )
-        .map((view: any) => toPost(view, server)),
-      // Lemmy also returns a cursor for the page after the last one
-      nextCursor:
-        data.posts.length === postsPerPage ? data.next_page : undefined,
+  for (const server of servers) {
+    try {
+      const data = await request(
+        "post/list",
+        {
+          community_name: community,
+          limit: String(postsPerPage),
+          // Otherwise adult communities look empty
+          show_nsfw: "true",
+          ...(isNumbered
+            ? { page: String(page) }
+            : cursor && { page_cursor: cursor }),
+        },
+        server,
+        // Leave enough time to ask the next one
+        servers.length > 1 ? AbortSignal.timeout(10_000) : undefined,
+      )
+      if (data) {
+        const nextCursor = isNumbered ? String(page + 1) : data.next_page
+        return {
+          posts: data.posts
+            .filter(
+              ({ post }: any) =>
+                !post.featured_community && !post.featured_local,
+            )
+            .map((view: any) => toPost(view, server)),
+          // Lemmy also returns a cursor for the page after the last one
+          nextCursor:
+            data.posts.length === postsPerPage ? nextCursor : undefined,
+        }
+      }
+    } catch (error) {
+      console.error("Could not get", community, "from", server, error)
+      failure = error
     }
-  )
+  }
+
+  if (failure) {
+    throw failure
+  }
+  return null
 }
 
 export async function getPost(id: string): Promise<Post | null> {
@@ -322,15 +362,19 @@ export async function findCommunities(
     }),
   ])
 
+  const words = query.toLowerCase()
+  const movedCommunities = Object.keys(moved).filter(name =>
+    name.includes(words.replaceAll(" ", "")),
+  )
+
   // Not all of them have a copy, and only Lemmy knows how many posts it has
   const copies = await Promise.all(
-    adultCommunities.slice(0, 20).map(fullName => {
-      const [server, name] = locate(fullName)
+    [...movedCommunities, ...adultCommunities.slice(0, 20)].map(fullName => {
+      const [[server], name] = locate(fullName)
       return request("community", { name }, server).catch(() => null)
     }),
   )
 
-  const words = query.toLowerCase()
   const relevance = ({ name, title }: FoundCommunity) => {
     if (name.split("@")[0].toLowerCase() === words) return 2
     return ` ${name} ${title}`.toLowerCase().includes(` ${words}`) ? 1 : 0

@@ -1,4 +1,6 @@
 .post {
+  /* Some space above a story that the address names */
+  scroll-margin-top: 1rem;
   width: 100%;
   word-break: break-word;
   hyphens: auto;

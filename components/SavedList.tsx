@@ -40,10 +40,10 @@ export default function SavedList() {
         </p>
       )}
       <ul className={styles.list}>
-        {saved.map(({ path, stories, bytes, savedAt }) => (
+        {saved.map(({ path, start, stories, bytes, savedAt }) => (
           <li key={path}>
             {/* Loads the page in the normal way, which always works offline */}
-            <a href={path}>{path.replace("/c/", "")}</a>
+            <a href={start ?? path}>{path.replace("/c/", "")}</a>
             <small>
               {stories} stories, saved {new Date(savedAt).toLocaleDateString()},{" "}
               {(bytes / 1e6).toFixed(1)} MB{" "}

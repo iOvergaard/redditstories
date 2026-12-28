@@ -11,7 +11,7 @@ type Props = {
 
 export default function Post({ post, isFirst }: Props) {
   return (
-    <article className={styles.post}>
+    <article className={styles.post} id={`story-${post.id}`}>
       <header>
         <a target="_blank" rel="noopener noreferrer" href={post.commentsUrl}>
           <h2>{post.title}</h2>

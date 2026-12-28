@@ -23,6 +23,9 @@ login, voting, posting or database.
 It is also a playground for new Next.js features, so trying one is welcome when
 it helps with the points above.
 
+Communities with pictures, GIFs and videos have no shortcuts, but have to keep
+working well. They are part of the playground, so include them when testing.
+
 ## Background
 
 The app read Reddit's public JSON feeds until Reddit blocked anonymous access.

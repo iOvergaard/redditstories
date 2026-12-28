@@ -74,20 +74,16 @@ export default async function Page({ params }: Props) {
       )}
       {data.credit && <p className={styles.credit}>{data.credit}</p>}
       <footer className={styles.footer}>
-        <Link href={path}>Refresh 🔃</Link>
+        {/* Archives get nothing new */}
+        {!isRemembered && <Link href={path}>Refresh 🔃</Link>}
+        {!isRemembered && !!data.nextCursor && <>&nbsp;|&nbsp;</>}
         {!!data.nextCursor && (
-          <>
-            &nbsp;|&nbsp;
-            <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
-          </>
+          <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
         )}
         {data.newerUrl && (
-          <>
-            &nbsp;|&nbsp;
-            <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
-              Continues on {new URL(data.newerUrl).host.replace("www.", "")}
-            </a>
-          </>
+          <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
+            Continues on {new URL(data.newerUrl).host.replace("www.", "")}
+          </a>
         )}
       </footer>
     </article>

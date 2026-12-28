@@ -13,7 +13,7 @@ const newerUrl = "https://www.theregister.com/offbeat/bofh/"
 
 // The author asks for this in https://dl.packetstormsecurity.net/mag/bofh/bofhfaq.html
 const credit =
-  "The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from bofharchive.com. According to the author, the electronic rights are owned by Datamation magazine or its publishers."
+  "The Bastard Operator From Hell is written by Simon Travaglia, who has the copyright. The stories are shown unchanged from bofharchive.com. In an FAQ from around 1995, the author wrote that the electronic rights are owned by Datamation magazine or its publishers."
 
 // The author does not plan to add more
 const episodesPerYear = [

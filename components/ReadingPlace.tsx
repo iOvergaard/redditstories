@@ -28,7 +28,7 @@ export default function ReadingPlace({ path, page, total }: Props) {
     () => "",
   )
   // Opening the first page, such as from a bookmark, should not lose the place,
-  // unless the address names a story
+  // unless the address names a story or says to start again
   const isElsewhere =
     page === path && !!place && !place.href.startsWith(`${path}#`) && !hash
 

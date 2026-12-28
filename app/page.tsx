@@ -1,5 +1,7 @@
+import ArchiveLink from "@/components/ArchiveLink"
 import CommunityLink from "@/components/CommunityLink"
 import Search from "@/components/Search"
+import { isArchive } from "@/lib/lemmy"
 import links from "@/lib/links"
 import Link from "next/link"
 import styles from "./Home.module.css"
@@ -23,7 +25,11 @@ export default function Home() {
       <ul className={styles.list}>
         {links.map(link => (
           <li key={link} className={styles.card}>
-            <CommunityLink name={link}>{`/c/${link}`}</CommunityLink>
+            {isArchive(link) ? (
+              <ArchiveLink name={link} />
+            ) : (
+              <CommunityLink name={link}>{`/c/${link}`}</CommunityLink>
+            )}
           </li>
         ))}
       </ul>

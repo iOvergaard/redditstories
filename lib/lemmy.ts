@@ -23,7 +23,6 @@ export type Post = {
   published: string
   url: string
   commentsUrl: string
-  upvotes: number
   comments: number
   image?: string
   thumbnail?: string
@@ -90,7 +89,6 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     published: post.published,
     url: post.url ?? commentsUrl,
     commentsUrl,
-    upvotes: counts.upvotes,
     comments: counts.comments,
     image: isImage && isHosted(post.url) ? post.url : thumbnail,
     thumbnail,

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
 import Post from "@/components/Post"
+import SaveButton from "@/components/SaveButton"
 import { getCommunity } from "@/lib/lemmy"
 
 type Props = {
@@ -46,6 +47,9 @@ export default async function Page({ params }: Props) {
       <Link href="/" passHref>
         <h1 className={styles.title}>{community}</h1>
       </Link>
+      {!cursor && data.posts.length > 0 && (
+        <SaveButton path={`/c/${community}`} />
+      )}
       {data.posts.length ? (
         data.posts.map((post, index) => (
           <Post key={post.id} post={post} isFirst={index === 0} />

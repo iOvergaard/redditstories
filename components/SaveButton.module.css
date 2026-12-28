@@ -1,0 +1,14 @@
+.save {
+  margin: 0.5rem 0 0;
+  font-size: 0.8em;
+  text-align: center;
+}
+
+.save button {
+  padding: 0.5em;
+  background: none;
+  color: inherit;
+  border: none;
+  font: inherit;
+  text-decoration: underline;
+}

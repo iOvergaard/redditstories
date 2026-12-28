@@ -9,8 +9,8 @@ login, voting, posting or database.
 1. **It works on a slow connection.** The server does the work (fetching,
    Markdown to HTML, resizing images) and the phone downloads as little as
    possible. Measure what a change adds to the download.
-2. **It should end up working without a connection.** The goal is to save
-   stories to the phone before a flight. This is not built yet.
+2. **It works without a connection.** Communities can be saved to the phone
+   before a flight.
 3. **Addresses are interchangeable with the source.** Replace the domain of a
    Lemmy address with this app's domain and it should show the same thing.
 4. **It reads like Medium.** The typography was carefully made to match
@@ -38,6 +38,7 @@ structure and an open API. The name is from the Reddit days.
 | `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
 | `/post/123`           | `app/post/[id]/page.tsx`           | One post                              |
 | `/search?q=`          | `app/search/page.tsx`              | Communities on all servers            |
+| `/saved`              | `app/saved/page.tsx`               | What is saved on this phone           |
 | `/r/name`             | `next.config.js`                   | Redirects to `/c/name`                |
 | `/pictrs/image/file`  | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
 
@@ -52,6 +53,10 @@ structure and an open API. The name is from the Reddit days.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
   `next.config.js`.
 - Pages are cached for five minutes after their first visit.
+- "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
+  with their images, scripts and styles in a cache of its own. `public/sw.js`
+  shows them when the connection fails or takes more than five seconds. Videos
+  and images from other servers are not saved.
 
 ## Easy to break
 
@@ -76,6 +81,12 @@ structure and an open API. The name is from the Reddit days.
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Videos on iPhones** only play when the server answers range requests, which
   other browsers do not need. `lemmy.world` does not, so `app/pictrs` does it.
+- **Offline.** The service worker is only registered when something is saved, so
+  that other visitors do not download it. It answers with HTML when Next.js asks
+  for its own format, which makes Next.js load the page in the normal way. Test it
+  by saving, stopping the server and restarting the browser.
+- **Storage on iPhones.** The app on the Home Screen does not see what was saved
+  in Safari, and Safari removes it after a week without visits.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.
@@ -101,10 +112,8 @@ branch that is pushed.
 
 ## Next steps
 
-1. Save stories for reading offline. This needs a service worker, `useOffline`
-   only waits for the connection to come back.
-2. Fetch new stories on a schedule, so that they are ready before a visit.
-3. Consider Cache Components, which will be the default in Next.js 17. It has to
+1. Fetch new stories on a schedule, so that they are ready before a visit.
+2. Consider Cache Components, which will be the default in Next.js 17. It has to
    fetch at least one community during the build.
 
 @AGENTS.md

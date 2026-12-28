@@ -20,8 +20,7 @@ export function generateStaticParams() {
 }
 
 async function findPost(id: string) {
-  const post = /^\d+$/.test(id) ? await getPost(id) : null
-  return post ?? notFound()
+  return (await getPost(id)) ?? notFound()
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -33,7 +32,7 @@ export default async function Page({ params }: Props) {
   const { id } = await params
   return (
     <>
-      <Post post={await findPost(id)} isFirst />
+      <Post post={await findPost(id)} isFirst isPage />
       <footer className={styles.footer}>
         <Link href="/" prefetch={false}>
           ← RedditStories

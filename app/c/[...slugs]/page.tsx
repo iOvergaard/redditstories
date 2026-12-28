@@ -23,9 +23,18 @@ export function generateStaticParams() {
   return []
 }
 
+function getName(slug: string) {
+  try {
+    return decodeURIComponent(slug)
+  } catch {
+    // Like /c/%25
+    notFound()
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slugs } = await params
-  const community = decodeURIComponent(slugs[0])
+  const community = getName(slugs[0])
 
   return {
     title: `c/${community}`,
@@ -35,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slugs } = await params
-  const community = decodeURIComponent(slugs[0])
+  const community = getName(slugs[0])
   // Comes from ?pageCursor=, see the rewrite in next.config.js
   const cursor = slugs[1]
 
@@ -50,7 +59,7 @@ export default async function Page({ params }: Props) {
   const isRemembered = isArchive(community) && data.posts.length > 0
 
   return (
-    <article className={data.posts.length ? undefined : styles.empty}>
+    <article className={data.posts.length ? styles.stories : styles.empty}>
       <Link href="/" passHref>
         <h1 className={styles.title}>{community}</h1>
       </Link>
@@ -75,11 +84,16 @@ export default async function Page({ params }: Props) {
       {data.credit && <p className={styles.credit}>{data.credit}</p>}
       <footer className={styles.footer}>
         {/* Archives get nothing new */}
-        {!isRemembered && <Link href={path}>Refresh 🔃</Link>}
+        {!isRemembered && (
+          <Link href={path} prefetch={false}>
+            Refresh 🔃
+          </Link>
+        )}
         {!isRemembered && !!data.nextCursor && <>&nbsp;|&nbsp;</>}
         {!!data.nextCursor && (
           <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
         )}
+        {isRemembered && !data.nextCursor && !data.newerUrl && <p>The end</p>}
         {data.newerUrl && (
           <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
             Continues on {new URL(data.newerUrl).host.replace("www.", "")}

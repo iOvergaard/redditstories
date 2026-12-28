@@ -17,6 +17,7 @@
 .main > h1,
 .main > a > h1 {
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 @media screen and (max-width: 800px) {

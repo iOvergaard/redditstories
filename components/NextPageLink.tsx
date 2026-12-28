@@ -32,7 +32,8 @@ export default function NextPageLink({ href }: Props) {
   }, [href])
 
   return (
-    <Link href={href} ref={ref}>
+    // Next.js would download the page twice after a tap
+    <Link href={href} ref={ref} prefetch={false}>
       Next page <LinkArrow />
     </Link>
   )

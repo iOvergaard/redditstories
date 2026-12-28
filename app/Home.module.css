@@ -9,6 +9,7 @@
 
 .card > a {
   display: block;
+  overflow-wrap: anywhere;
   padding: 0.625rem 0;
   text-decoration: underline;
 }

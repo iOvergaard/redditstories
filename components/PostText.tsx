@@ -5,8 +5,9 @@ import { Marked, type Token, type Tokens } from "marked"
 import sanitizeHtml from "sanitize-html"
 
 import PostImage from "@/components/PostImage"
+import Video from "@/components/Video"
 import styles from "./PostText.module.css"
-import { getImage, type Post } from "@/lib/lemmy"
+import { getMedia, type Post } from "@/lib/lemmy"
 
 type Props = {
   post: Post
@@ -20,6 +21,11 @@ type Props = {
  *     :::
  */
 const marked = new Marked({
+  tokenizer: {
+    // It fills up every row, which can take gigabytes when the table is wide
+    table: src =>
+      src.split("\n", 1)[0].split("|").length > 50 ? undefined : false,
+  },
   extensions: [
     {
       name: "spoiler",
@@ -48,6 +54,18 @@ const marked = new Marked({
 })
 
 const allowedTags = [...sanitizeHtml.defaults.allowedTags, "details", "summary"]
+
+/** Leaves out the emphasis in a paragraph with so much that it takes seconds */
+function limitEmphasis(text: string) {
+  return text
+    .split(/(\n[\s>]*\n)/)
+    .map(paragraph =>
+      (paragraph.match(/[*_~]+/g)?.length ?? 0) > 1000
+        ? paragraph.replace(/[*_~]+/g, "")
+        : paragraph,
+    )
+    .join("")
+}
 
 /** Puts the images in a paragraph next to it instead, like [text, image, text] */
 function splitParagraph(paragraph: Tokens.Paragraph) {
@@ -95,12 +113,16 @@ function renderBlocks(tokens: Token[], post: Post) {
       : token,
   )) {
     if (token.type === "image") {
-      const image = getImage(token.href)
-      if (image && token.href !== post.url) {
+      const media = getMedia(token.href)
+      if (media && token.href !== post.url) {
         endText()
         blocks.push(
           <div key={blocks.length} className={styles.image}>
-            <PostImage {...image} alt={token.text} />
+            {media.video ? (
+              <Video src={media.video} />
+            ) : (
+              <PostImage {...media} alt={token.text} />
+            )}
           </div>,
         )
       }
@@ -130,7 +152,7 @@ function renderBlocks(tokens: Token[], post: Post) {
 export default function PostText({ post }: Props) {
   let blocks: React.ReactNode[] = []
   try {
-    blocks = renderBlocks(marked.lexer(post.text ?? ""), post)
+    blocks = renderBlocks(marked.lexer(limitEmphasis(post.text ?? "")), post)
   } catch (e) {
     console.error("Could not parse selftext", e)
   }

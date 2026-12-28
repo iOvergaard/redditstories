@@ -24,7 +24,7 @@ export default function SavedList() {
     <>
       {/* The service worker adds this when it can not show a page */}
       {location.search === "?missing" && (
-        <p>That page is not saved, and you are offline.</p>
+        <p>That page is not saved, and there is no connection.</p>
       )}
       {!saved.length && (
         <p>

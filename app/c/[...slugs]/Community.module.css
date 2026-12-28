@@ -27,6 +27,11 @@
   }
 }
 
+/* Keeps the first story in its place while the others arrive */
+.stories {
+  flex-grow: 1;
+}
+
 .empty {
   text-align: center;
 }

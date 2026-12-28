@@ -2,6 +2,7 @@ import "server-only"
 
 import React from "react"
 import PostImage from "@/components/PostImage"
+import Video from "@/components/Video"
 import type { Post } from "@/lib/lemmy"
 
 type Props = {
@@ -11,22 +12,7 @@ type Props = {
 
 export default function PostMedia({ post, isFirst }: Props) {
   if (post.video) {
-    return (
-      <video
-        src={post.video}
-        controls
-        loop
-        muted
-        playsInline
-        // Even "metadata" can download megabytes for each video on the page
-        preload="none"
-        style={{
-          width: "100%",
-          height: "auto",
-          maxHeight: "100vh",
-        }}
-      ></video>
-    )
+    return <Video src={post.video} />
   }
 
   return (
@@ -35,6 +21,7 @@ export default function PostMedia({ post, isFirst }: Props) {
         image={post.image}
         thumbnail={post.thumbnail}
         originalImage={post.originalImage}
+        alt={post.alt}
         preload={isFirst}
       />
       {post.videoPage && (

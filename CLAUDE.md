@@ -69,10 +69,10 @@ structure and an open API. The name is from the Reddit days.
 - The Bastard Operator From Hell (`lib/bofh.ts`) comes from the site of its author,
   whose old FAQ asks to show his name, his copyright and who owns the electronic
   rights, and to leave the text unchanged. Keep that credit on every page.
-  Later episodes belong to The Register, so the last page links there. His site is
-  small and has no HTTPS, so each episode is fetched at most once a month. It caches
-  the story and not the answer, or a page with an error would stay for a month.
-  Episodes have a year and a number, but no date.
+  Later episodes belong to The Register, so the last page links to the one there that
+  resolves its cliffhanger. His site is small and has no HTTPS, so each episode is
+  fetched at most once a month. It caches the story and not the answer, or a page with
+  an error would stay for a month. Episodes have a year and a number, but no date.
 - The original BOFH stories, which began on Usenet in 1992, are under 2000 on that site.
   They have a page of their own, as the first one of 1995 says that he is back. Seven
   that the author's site does not have come from the archive of a fan.

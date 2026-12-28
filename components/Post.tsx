@@ -20,7 +20,7 @@ export default function Post({ post, isFirst }: Props) {
 
       <PostMedia post={post} isFirst={isFirst} />
 
-      {!!post.text && <PostText safetext={post.text} />}
+      {!!post.text && <PostText post={post} />}
 
       <footer>
         <p className={styles.byline}>

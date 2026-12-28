@@ -74,6 +74,10 @@ structure and an open API. The name is from the Reddit days.
 - **Images.** Anyone can post an image on Lemmy. The server only loads those that
   `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. Others
   are mostly large GIFs, which the browser loads after a tap.
+- **Images in text.** Lemmy has no galleries, so posts with several images have
+  them in their text. `PostText` splits the text around them and shows them with
+  `PostImage`, like the main image, but GIFs wait for a tap. The sanitizer still removes every other `img`,
+  or anyone could make the phone load images from any server.
 - **Placeholders.** Make them from the small versions that Lemmy offers. Originals
   and even some thumbnails are many megabytes each, and Vercel stopped image
   communities after ten seconds.

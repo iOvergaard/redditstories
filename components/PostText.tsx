@@ -1,7 +1,7 @@
 import "server-only"
 
 import React from "react"
-import { marked, type Token, type Tokens } from "marked"
+import { Marked, type Token, type Tokens } from "marked"
 import sanitizeHtml from "sanitize-html"
 
 import PostImage from "@/components/PostImage"
@@ -11,6 +11,43 @@ import { getImage, type Post } from "@/lib/lemmy"
 type Props = {
   post: Post
 }
+
+/**
+ * Lemmy hides text behind a title with
+ *
+ *     ::: spoiler Title
+ *     Text
+ *     :::
+ */
+const marked = new Marked({
+  extensions: [
+    {
+      name: "spoiler",
+      level: "block",
+      start: src => src.match(/^ {0,3}:{3,} *spoiler /m)?.index,
+      tokenizer(src) {
+        // It ends at a line with at least as many colons, or with the text
+        const match =
+          /^ {0,3}(:{3,}) *spoiler +(.+)(?:\n([^]*?))??(?:\n {0,3}\1:* *(?=\n|$)|$)/.exec(
+            src,
+          )
+        if (match) {
+          const [raw, , title, text = ""] = match
+          const tokens = this.lexer.blockTokens(text + "\n")
+          return { type: "spoiler", raw, title, tokens }
+        }
+      },
+      renderer(token) {
+        const title = sanitizeHtml(token.title, {
+          disallowedTagsMode: "escape",
+        })
+        return `<details><summary>${title}</summary>${this.parser.parse(token.tokens ?? [])}</details>`
+      },
+    },
+  ],
+})
+
+const allowedTags = [...sanitizeHtml.defaults.allowedTags, "details", "summary"]
 
 /** Puts the images in a paragraph next to it instead, like [text, image, text] */
 function splitParagraph(paragraph: Tokens.Paragraph) {
@@ -37,14 +74,14 @@ function splitParagraph(paragraph: Tokens.Paragraph) {
 
 /**
  * Lemmy has no galleries, so people add more images to the text of their post.
- * Those are in paragraphs and quotes. The sanitizer removes any others.
+ * Those are in paragraphs, quotes and spoilers. The sanitizer removes any others.
  */
 function renderBlocks(tokens: Token[], post: Post) {
   const blocks: React.ReactNode[] = []
   let text: Token[] = []
   const endText = () => {
     if (text.length) {
-      const html = sanitizeHtml(marked.parser(text))
+      const html = sanitizeHtml(marked.parser(text), { allowedTags })
       blocks.push(
         <div key={blocks.length} dangerouslySetInnerHTML={{ __html: html }} />,
       )
@@ -73,6 +110,14 @@ function renderBlocks(tokens: Token[], post: Post) {
         <blockquote key={blocks.length}>
           {renderBlocks(token.tokens ?? [], post)}
         </blockquote>,
+      )
+    } else if (token.type === "spoiler" && token.raw.includes("![")) {
+      endText()
+      blocks.push(
+        <details key={blocks.length}>
+          <summary>{token.title}</summary>
+          {renderBlocks(token.tokens ?? [], post)}
+        </details>,
       )
     } else {
       text.push(token)

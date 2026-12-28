@@ -35,6 +35,8 @@ export type Post = Image & {
   video?: string
   /** The page with the video, when the app cannot play it */
   videoPage?: string
+  /** Where the rest of the text is, when only the beginning was archived */
+  restUrl?: string
 }
 
 export type Community = {
@@ -134,6 +136,38 @@ function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
   return { videoPage: isPage ? page?.href : undefined }
 }
 
+const archiveBot = "https://lemmit.online/u/bot"
+const archiveIntro =
+  /^#{5} [^\n]*Lemmit Bot[^\n]*\n[^\n]* by \[\/u\/([^\]\s]+)\][^\n]*\n(?:\n\*\*Original Title\*\*: ([^\n]+)\n)?\*\*\*\n/
+const archiveEnd =
+  /\n\*\*\*\nContent cut off\. Read original on (https:\S+)\s*$/
+
+/**
+ * The stories from Reddit were posted by a bot. It put the real author, and the
+ * title when that was too long, above the text and cut it at 10,000 characters.
+ */
+function describeArchive(post: any, creator: any): Partial<Post> {
+  // The old version of Reddit shows nothing without a login
+  const fixLinks = (text?: string) =>
+    text?.replaceAll("https://old.reddit.com/", "https://www.reddit.com/")
+
+  const body = fixLinks(post.body) ?? ""
+  const intro = archiveIntro.exec(body)
+  // Anyone could write such an intro to pretend to be someone else
+  if (creator.actor_id !== archiveBot || !intro) {
+    return {}
+  }
+
+  const [{ length }, author, title] = intro
+  return {
+    text: body.slice(length).replace(archiveEnd, ""),
+    author,
+    restUrl: archiveEnd.exec(body)?.[1],
+    ...(title && { title }),
+    ...(post.url && { url: fixLinks(post.url) }),
+  }
+}
+
 function toPost({ post, creator, counts }: any, server = host): Post {
   const commentsUrl = `https://${server}/post/${post.id}`
   const type = post.url_content_type ?? ""
@@ -161,6 +195,7 @@ function toPost({ post, creator, counts }: any, server = host): Post {
       thumbnail,
     ),
     ...describeVideo(post),
+    ...describeArchive(post, creator),
   }
 }
 

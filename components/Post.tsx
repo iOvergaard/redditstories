@@ -18,9 +18,24 @@ export default function Post({ post, isFirst }: Props) {
         </a>
       </header>
 
+      {post.restUrl && (
+        <p className={styles.byline}>
+          Only the beginning of this story was archived.
+        </p>
+      )}
+
       <PostMedia post={post} isFirst={isFirst} />
 
       {!!post.text && <PostText post={post} />}
+
+      {post.restUrl && (
+        <p className={styles.byline}>
+          The archived copy ends here.{" "}
+          <a target="_blank" rel="noopener noreferrer" href={post.restUrl}>
+            Read the rest on Reddit
+          </a>
+        </p>
+      )}
 
       <footer>
         <p className={styles.byline}>

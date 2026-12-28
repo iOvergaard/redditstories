@@ -51,7 +51,11 @@ export async function saveCommunity(
   let bytes = 0
 
   async function save(url: string, key = url) {
-    const response = await fetch(url, { cache: "no-store" })
+    const response = await fetch(url, {
+      cache: "no-store",
+      // Without this, images come as PNG and JPEG, which are up to twice as large
+      headers: { Accept: "image/webp,*/*" },
+    })
     if (!response.ok) {
       throw new Error(
         `Request for ${url} failed with status ${response.status}`,

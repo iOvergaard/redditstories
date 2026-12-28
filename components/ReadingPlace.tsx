@@ -22,35 +22,29 @@ export default function ReadingPlace({ path, page }: Props) {
       return
     }
 
-    // The browser is about to scroll to the story that the address names
-    let isScrolling = !!location.hash
-    let timer: ReturnType<typeof setTimeout>
-    const observer = new IntersectionObserver(
-      entries => {
-        clearTimeout(timer)
-        const story = entries.find(entry => entry.isIntersecting)?.target
-        if (story && !isScrolling) {
-          // Not when the reader only passes it, such as on the way to a button
-          timer = setTimeout(
-            setPlace,
-            3000,
-            path,
-            `${page}#${story.id}`,
-            story.querySelector("h2")?.textContent ?? "",
-          )
-        }
-        isScrolling = false
-      },
-      // The story that is a quarter of the screen from the top
-      { rootMargin: "-25% 0px -75%" },
-    )
-    document
-      .querySelectorAll("article[id]")
-      .forEach(story => observer.observe(story))
-    return () => {
-      clearTimeout(timer)
-      observer.disconnect()
-    }
+    let previous: Element | null | undefined
+    let remembered: Element | undefined
+    const timer = setInterval(() => {
+      // The story that is a quarter of the screen from the top. The reader goes to
+      // the top of the page to save it, which should not lose the place.
+      const story =
+        scrollY > innerHeight / 2
+          ? document
+              .elementFromPoint(innerWidth / 2, innerHeight / 4)
+              ?.closest("article[id]")
+          : null
+      // Seen twice, so the reader does not just scroll past it
+      if (story && story === previous && story !== remembered) {
+        setPlace(
+          path,
+          `${page}#${story.id}`,
+          story.querySelector("h2")?.textContent ?? "",
+        )
+        remembered = story
+      }
+      previous = story
+    }, 1500)
+    return () => clearInterval(timer)
   }, [path, page, isElsewhere])
 
   return (

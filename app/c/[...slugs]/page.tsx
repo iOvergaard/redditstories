@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `c/${community}`,
-    description: `c/${community} on Lemmy`,
+    description: `Stories from ${community}`,
   }
 }
 
@@ -72,12 +72,21 @@ export default async function Page({ params }: Props) {
       ) : (
         <p>This community has no posts</p>
       )}
+      {data.credit && <p className={styles.credit}>{data.credit}</p>}
       <footer className={styles.footer}>
         <Link href={path}>Refresh 🔃</Link>
         {!!data.nextCursor && (
           <>
             &nbsp;|&nbsp;
             <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
+          </>
+        )}
+        {data.newerUrl && (
+          <>
+            &nbsp;|&nbsp;
+            <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
+              Continues on {new URL(data.newerUrl).host.replace("www.", "")}
+            </a>
           </>
         )}
       </footer>

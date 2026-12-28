@@ -1,0 +1,69 @@
+import { Metadata } from "next"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import styles from "./Community.module.css"
+import Post from "@/components/Post"
+import { getCommunity } from "@/lib/lemmy"
+
+type Props = {
+  params: Promise<{ slugs: string[] }>
+}
+
+export const revalidate = 300
+
+// Lemmy can take more than the ten seconds that Vercel allows by default
+export const maxDuration = 30
+
+// Build no pages up front, but cache each one after its first visit
+export function generateStaticParams() {
+  return []
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slugs } = await params
+  const community = decodeURIComponent(slugs[0])
+
+  return {
+    title: `c/${community}`,
+    description: `c/${community} on Lemmy`,
+  }
+}
+
+export default async function Page({ params }: Props) {
+  const { slugs } = await params
+  const community = decodeURIComponent(slugs[0])
+  // Comes from ?pageCursor=, see the rewrite in next.config.js
+  const cursor = slugs[1]
+
+  const data = await getCommunity(community, cursor)
+
+  if (!data) {
+    notFound()
+  }
+
+  return (
+    <article className={data.posts.length ? undefined : styles.empty}>
+      <Link href="/" passHref>
+        <h1 className={styles.title}>{community}</h1>
+      </Link>
+      {data.posts.length ? (
+        data.posts.map((post, index) => (
+          <Post key={post.id} post={post} isFirst={index === 0} />
+        ))
+      ) : (
+        <p>This community has no posts</p>
+      )}
+      <footer>
+        <Link href={`/c/${community}`}>Refresh 🔃</Link>
+        {!!data.nextCursor && (
+          <>
+            &nbsp;|&nbsp;
+            <Link href={`/c/${community}?pageCursor=${data.nextCursor}`}>
+              Next page →
+            </Link>
+          </>
+        )}
+      </footer>
+    </article>
+  )
+}

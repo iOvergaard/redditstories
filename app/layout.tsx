@@ -1,22 +1,25 @@
 import "./global.css"
 import React from "react"
 import styles from "./Layout.module.css"
-import type { Metadata } from "next"
+import OfflineNotice from "@/components/OfflineNotice"
+import type { Metadata, Viewport } from "next"
 
 export const metadata: Metadata = {
   title: {
     template: "%s | RedditStories",
     default: "RedditStories",
   },
-  description: "Load textual subreddits very fast even on slow connections!",
+  description: "Load textual communities very fast even on slow connections!",
   manifest: "/manifest.json",
-  themeColor: "#fff",
   appleWebApp: {
     statusBarStyle: "default",
     title: "RedditStories",
     startupImage: "/images/icons/icon-512x512.png",
   },
-  viewport: "width=device-width, initial-scale=1.0",
+}
+
+export const viewport: Viewport = {
+  themeColor: "#fff",
 }
 
 export default function RootLayout({
@@ -30,6 +33,7 @@ export default function RootLayout({
         <div className={styles.container}>
           <main className={styles.main}>{children}</main>
         </div>
+        <OfflineNotice />
       </body>
     </html>
   )

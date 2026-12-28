@@ -1,29 +1,22 @@
-"use client"
-
-import React from "react"
+import Form from "next/form"
 import styles from "./Search.module.css"
-import { useRouter } from "next/navigation"
 
-export default function Search() {
-  const router = useRouter()
+type Props = {
+  defaultValue?: string
+}
 
-  const onSearchSubmit = (event: any) => {
-    event.preventDefault()
-    const searchValue: string = event.target.search.value
-    const subreddit = encodeURIComponent(searchValue.toLowerCase().trim())
-    const formattedPath = `/r/${subreddit}`
-    router.push(formattedPath, { forceOptimisticNavigation: true })
-  }
-
+export default function Search({ defaultValue }: Props) {
   return (
-    <form className={styles.form} onSubmit={onSearchSubmit}>
+    <Form className={styles.form} action="/search">
       <input
         className={styles.search}
         type="search"
-        name="search"
-        placeholder="Type subreddit..."
+        name="q"
+        placeholder="Find community..."
+        defaultValue={defaultValue}
+        required
       />
       <button>Go</button>
-    </form>
+    </Form>
   )
 }

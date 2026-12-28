@@ -1,10 +1,14 @@
+// The Lemmy server to read from. The app uses the same paths as Lemmy does, so
+// any address on this server also works here.
+const LEMMY_HOST = process.env.LEMMY_HOST || 'lemmy.world';
+
 const ContentSecurityPolicy = `
   default-src 'self';
   script-src 'self' 'unsafe-inline' 'unsafe-eval';
   style-src 'self' 'unsafe-inline';
   font-src 'self';
-  img-src 'self' data:;
-  media-src 'self' data: i.imgur.com v.redd.it;
+  img-src 'self' data: https:;
+  media-src 'self' data: https:;
 `;
 
 const securityHeaders = [
@@ -35,12 +39,39 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 module.exports = {
   experimental: {
-    appDir: true,
+    // Wait for the connection to come back instead of failing
+    useOffline: true,
+    // Do not let next dev tell coding agents to upgrade Next.js
+    agentUpgrade: false,
   },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
-    domains: ["external-preview.redd.it", "preview.redd.it"],
+    remotePatterns: [{ protocol: 'https', hostname: LEMMY_HOST }],
+  },
+  env: { LEMMY_HOST },
+  async rewrites() {
+    return {
+      // Lemmy keeps the page in the query string, but reading that in the page
+      // would stop Next.js from caching it, so pass it on as part of the path
+      beforeFiles: [
+        {
+          source: '/c/:name',
+          has: [{ type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' }],
+          destination: '/c/:name/:cursor',
+        },
+      ],
+    }
+  },
+  async redirects() {
+    return [
+      {
+        // Lets Reddit addresses find the community with the same name
+        source: '/r/:name/:path*',
+        destination: '/c/:name',
+        permanent: false,
+      },
+    ]
   },
   async headers() {
     return [

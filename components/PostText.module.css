@@ -1,3 +1,7 @@
 .text {
   text-align: justify;
 }
+
+.text pre {
+  white-space: pre-wrap;
+}

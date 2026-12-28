@@ -1,15 +1,18 @@
 "use client" // Error components must be Client Components
 
 import Link from "next/link"
-import { useEffect } from "react"
+import { useEffect, useTransition } from "react"
+import styles from "./Error.module.css"
 
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
-  error: Error
-  reset: () => void
+  error: unknown
+  retry: () => void
 }) {
+  const [isRetrying, startTransition] = useTransition()
+
   useEffect(() => {
     // Log the error to an error reporting service
     console.error(error)
@@ -18,16 +21,20 @@ export default function Error({
   return (
     <>
       <Link href="/" passHref>
-        <h1>Something went wrong!</h1>
+        <h1 className={styles.title}>Something went wrong!</h1>
       </Link>
-      <p>{error.message}</p>
+      {/* The message of the error itself is not readable in production */}
+      <p className={styles.text}>
+        The stories could not be loaded. Lemmy may be busy right now.
+      </p>
       <button
+        disabled={isRetrying}
         onClick={
-          // Attempt to recover by trying to re-render the segment
-          () => reset()
+          // Fetches the page again, which reset() does not
+          () => startTransition(() => retry())
         }
       >
-        Try again
+        {isRetrying ? "Trying again…" : "Try again"}
       </button>
     </>
   )

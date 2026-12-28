@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
+import GoToStory from "@/components/GoToStory"
 import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import ReadingPlace from "@/components/ReadingPlace"
@@ -57,8 +58,10 @@ export default async function Page({ params }: Props) {
         <ReadingPlace
           path={path}
           page={cursor ? `${path}?pageCursor=${cursor}` : path}
+          total={data.numbered?.total}
         />
       )}
+      {data.numbered && <GoToStory path={path} {...data.numbered} />}
       {(isRemembered || (!cursor && data.posts.length > 0)) && (
         <SaveButton path={path} />
       )}

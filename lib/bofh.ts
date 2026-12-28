@@ -21,12 +21,12 @@ const episodesPerYear = [
   [2000, 21],
 ]
 const episodes = episodesPerYear.flatMap(([year, count]) =>
-  Array.from({ length: count }, (_, index) => ({ year, number: index + 1 })),
+  Array.from({ length: count }, (_, index) => ({ year, episode: index + 1 })),
 )
 const episodesPerPage = 10
 
-async function getEpisode(year: number, number: number): Promise<Post> {
-  const file = `${year < 2000 ? `${year % 100}-` : year}${String(number).padStart(2, "0")}`
+async function getEpisode(year: number, episode: number): Promise<Post> {
+  const file = `${year < 2000 ? `${year % 100}-` : year}${String(episode).padStart(2, "0")}`
   const url = `${site}/${year}/bastard${file}.html`
   // They do not change, so do not bother that server more than once a month
   const response = await fetch(url, { next: { revalidate: 30 * 24 * 3600 } })
@@ -44,14 +44,14 @@ async function getEpisode(year: number, number: number): Promise<Post> {
   }
 
   return {
-    id: year * 100 + number,
+    id: year * 100 + episode,
     title: title.trim().replaceAll("&amp;", "&").replaceAll("&eacute;", "é"),
     // An empty line would end the HTML and start Markdown
     text: story
       .replace(/<a [^>]*href="\d{4}\.html".*/is, "")
       .replace(/\n\s*\n/g, "\n"),
     author: "© Simon Travaglia",
-    edition: `${year}, episode ${number}`,
+    edition: `${year}, episode ${episode}`,
     url,
     commentsUrl: url,
   }
@@ -68,8 +68,12 @@ export async function getEpisodes(cursor = "1"): Promise<Community | null> {
   const hasMore = start + episodesPerPage < episodes.length
   return {
     posts: await Promise.all(
-      shown.map(({ year, number }) => getEpisode(year, number)),
+      shown.map(async ({ year, episode }, index) => ({
+        ...(await getEpisode(year, episode)),
+        number: start + index + 1,
+      })),
     ),
+    numbered: { total: episodes.length, perPage: episodesPerPage },
     nextCursor: hasMore ? String(page + 1) : undefined,
     newerUrl: hasMore ? undefined : newerUrl,
   }

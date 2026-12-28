@@ -33,6 +33,8 @@ export type Post = Image & {
   commentsUrl: string
   comments: number
   video?: string
+  /** The page with the video, when the app cannot play it */
+  videoPage?: string
 }
 
 export type Community = {
@@ -105,6 +107,33 @@ export function getImage(address: string): Image | null {
   )
 }
 
+// Lemmy does not always know that a page on these sites is a video
+const videoSites =
+  /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|streamable\.com|redgifs\.com)$/
+
+/** Finds the file of a video, or else the page to watch it on */
+function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
+  // Addresses with a query are left out, as those usually expire
+  const isFile = (url?: string) => /\.(mp4|webm)$/i.test(url ?? "")
+  const type = post.url_content_type ?? ""
+  const isVideo = type ? type.startsWith("video/") : isFile(post.url)
+  // For a page with a video, Lemmy often knows the file
+  const embed = isFile(post.embed_video_url) ? post.embed_video_url : undefined
+  const file = isVideo ? post.url : embed
+  if (isHttps(file)) {
+    // The browser plays videos directly, so they can come from anywhere. Those of
+    // the Lemmy server go through app/pictrs, or they would not play on iPhones.
+    return { video: file.replace(`https://${host}/pictrs/`, "/pictrs/") }
+  }
+
+  const page = URL.parse(post.url)
+  const isPage =
+    isVideo ||
+    !!post.embed_video_url ||
+    (!type.startsWith("image/") && videoSites.test(page?.hostname ?? ""))
+  return { videoPage: isPage ? page?.href : undefined }
+}
+
 function toPost({ post, creator, counts }: any, server = host): Post {
   const commentsUrl = `https://${server}/post/${post.id}`
   const type = post.url_content_type ?? ""
@@ -131,12 +160,7 @@ function toPost({ post, creator, counts }: any, server = host): Post {
       isImage && isHttps(post.url) ? post.url : undefined,
       thumbnail,
     ),
-    // The browser plays videos directly, so they can come from anywhere. Those of
-    // the Lemmy server go through app/pictrs, or they would not play on iPhones.
-    video:
-      type.startsWith("video/") && isHttps(post.url)
-        ? post.url.replace(`https://${host}/pictrs/`, "/pictrs/")
-        : undefined,
+    ...describeVideo(post),
   }
 }
 

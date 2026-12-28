@@ -40,6 +40,8 @@ export type Image = {
 
 export type Post = Image & {
   id: number
+  /** Counted from the first story in an archive */
+  number?: number
   title: string
   text?: string
   author: string
@@ -57,6 +59,8 @@ export type Post = Image & {
 export type Community = {
   posts: Post[]
   nextCursor?: string
+  /** When the stories have numbers and so have the pages */
+  numbered?: { total: number; perPage: number }
 }
 
 /**
@@ -176,8 +180,6 @@ function describeArchive(post: any, creator: any): Partial<Post> {
 
   const [{ length }, author, title] = intro
   return {
-    // The same on every server that has a copy
-    id: Number(/\d+$/.exec(post.ap_id)),
     text: body.slice(length).replace(archiveEnd, ""),
     author,
     restUrl: archiveEnd.exec(body)?.[1],
@@ -230,31 +232,46 @@ export async function getCommunity(
   let failure: unknown
 
   for (const server of servers) {
+    // Leave enough time to ask the next one
+    const signal = servers.length > 1 ? AbortSignal.timeout(10_000) : undefined
     try {
-      const data = await request(
-        "post/list",
-        {
-          community_name: community,
-          limit: String(postsPerPage),
-          // Otherwise adult communities look empty
-          show_nsfw: "true",
-          ...(isNumbered
-            ? { page: String(page) }
-            : cursor && { page_cursor: cursor }),
-        },
-        server,
-        // Leave enough time to ask the next one
-        servers.length > 1 ? AbortSignal.timeout(10_000) : undefined,
-      )
+      const [data, about] = await Promise.all([
+        request(
+          "post/list",
+          {
+            community_name: community,
+            limit: String(postsPerPage),
+            // Otherwise adult communities look empty
+            show_nsfw: "true",
+            ...(isNumbered
+              ? // Start with the oldest, so that parts are in the right order
+                { page: String(page), sort: "Old" }
+              : cursor && { page_cursor: cursor }),
+          },
+          server,
+          signal,
+        ),
+        isNumbered && request("community", { name: community }, server, signal),
+      ])
       if (data) {
         const nextCursor = isNumbered ? String(page + 1) : data.next_page
+        const before = (page - 1) * postsPerPage
         return {
           posts: data.posts
             .filter(
               ({ post }: any) =>
                 !post.featured_community && !post.featured_local,
             )
-            .map((view: any) => toPost(view, server)),
+            .map((view: any, index: number) => ({
+              ...toPost(view, server),
+              number: isNumbered ? before + index + 1 : undefined,
+            })),
+          numbered: about
+            ? {
+                total: about.community_view.counts.posts,
+                perPage: postsPerPage,
+              }
+            : undefined,
           // Lemmy also returns a cursor for the page after the last one
           nextCursor:
             data.posts.length === postsPerPage ? nextCursor : undefined,

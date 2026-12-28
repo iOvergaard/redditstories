@@ -13,8 +13,13 @@
   text-decoration: underline;
 }
 
-.card small a {
+.card small a,
+.card small button {
   display: inline-block;
   padding: 0.375rem 0;
+  background: none;
+  color: inherit;
+  border: none;
+  font: inherit;
   text-decoration: underline;
 }

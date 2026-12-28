@@ -54,7 +54,7 @@ structure and an open API. The name is from the Reddit days.
   Its communities are read from there, as `LEMMY_HOST` has few of its posts. It lost
   some of them, like the tech support tales, so `moved` in `lib/lemmy.ts` lists two
   servers for each that kept a copy. Their pages have numbers, as a cursor only works
-  on the server that made it.
+  on the server that made it, and start with the oldest story, like a book.
   Its bot cut stories at 10,000 characters, which about three in ten reach. Those
   say so and link to the rest. The author and full title are in the bot's intro,
   which `describeArchive` takes out of the text.
@@ -66,6 +66,9 @@ structure and an open API. The name is from the Reddit days.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the
   phone where the reader stopped. The shortcut continues there, and saving for
   offline starts there. Other communities open with their newest stories.
+- There is no account to restore a place from. `SendPlace` shares its address, which
+  another device remembers after opening it. On iPhones that opens Safari and not
+  the app on the Home Screen, so `GoToStory` opens a story by its number there.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
@@ -113,6 +116,9 @@ structure and an open API. The name is from the Reddit days.
   by saving, stopping the server and restarting the browser.
 - **Storage on iPhones.** The app on the Home Screen does not see what was saved
   in Safari, and Safari removes it after a week without visits.
+- **Story numbers.** Places on phones and links that were sent contain the page and
+  the number of a story. They point elsewhere when the order of an archive or the
+  number of stories on a page changes.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.

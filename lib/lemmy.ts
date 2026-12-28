@@ -9,11 +9,11 @@ const host = process.env.LEMMY_HOST as string
 const archiveHost = "lemmit.online"
 const archiveSuffix = `@${archiveHost}`
 
-// It no longer has these, but others kept their copies. The second is for when the
-// first does not answer.
+// It no longer has these, but others kept their copies. A second server is for when
+// the first does not answer, and needs the same stories, or their numbers differ.
 const moved: Record<string, string[]> = {
   "talesfromtechsupport@lemmit.online": ["discuss.tchncs.de", "reddthat.com"],
-  "talesfromretail@lemmit.online": ["infosec.pub", "poptalk.scrubbles.tech"],
+  "talesfromretail@lemmit.online": ["infosec.pub"],
 }
 
 /** Archives get no new stories */
@@ -238,7 +238,7 @@ export async function getCommunity(
 
   const [servers, community] = locate(name)
   // The cursors of Lemmy only work on the server that made them
-  const isNumbered = servers.length > 1 && /^\d+$/.test(cursor ?? "1")
+  const isNumbered = !!moved[name] && /^\d+$/.test(cursor ?? "1")
   const page = Number(cursor ?? 1)
   let failure: unknown
 

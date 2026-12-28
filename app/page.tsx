@@ -23,12 +23,12 @@ export default function Home() {
       </p>
 
       <ul className={styles.list}>
-        {links.map(link => (
-          <li key={link} className={styles.card}>
-            {isArchive(link) ? (
-              <ArchiveLink name={link} />
+        {links.map(({ name, title }) => (
+          <li key={name} className={styles.card}>
+            {isArchive(name) ? (
+              <ArchiveLink name={name} title={title} />
             ) : (
-              <CommunityLink name={link}>{`/c/${link}`}</CommunityLink>
+              <CommunityLink name={name}>{title ?? `/c/${name}`}</CommunityLink>
             )}
           </li>
         ))}

@@ -6,19 +6,21 @@ login, voting, posting or database.
 
 ## What matters
 
-1. **It works on a slow connection.** The server does the work (fetching,
+1. **It is for reading a few stories in bed.** A shortcut continues where the reader
+   stopped. Never lose that place, and add nothing that asks for attention.
+2. **It works on a slow connection.** The server does the work (fetching,
    Markdown to HTML, resizing images) and the phone downloads as little as
    possible. Measure what a change adds to the download.
-2. **It works without a connection.** Communities can be saved to the phone
+3. **It works without a connection.** Communities can be saved to the phone
    before a flight.
-3. **Addresses are interchangeable with the source.** Replace the domain of a
+4. **Addresses are interchangeable with the source.** Replace the domain of a
    Lemmy address with this app's domain and it should show the same thing.
-4. **It reads like Medium.** The typography was carefully made to match
+5. **It reads like Medium.** The typography was carefully made to match
    Medium.com: the fonts, sizes, line heights, letter spacing, justified text and
    hyphenation in `app/global.css`, `components/Post.module.css` and
    `components/PostText.module.css`. Preserve it, also when improving other
-   things, and ask before changing any of it. The letters are large on purpose, as
-   the app is also for reading in bed.
+   things, and ask before changing any of it. The letters are large on purpose, for
+   reading in bed.
 
 It is also a playground for new Next.js features, so trying one is welcome when
 it helps with the points above.
@@ -52,8 +54,8 @@ structure and an open API. The name is from the Reddit days.
   have, so the app reads everything from there, even when the other server is gone.
 - `lemmit.online` copied stories from Reddit until August 2026 and gets no new ones.
   Its communities are read from there, as `LEMMY_HOST` has few of its posts. It lost
-  some of them, like the tech support tales, so `moved` in `lib/lemmy.ts` lists two
-  servers for each that kept a copy. Their pages have numbers, as a cursor only works
+  some of them, like the tech support tales, so `moved` in `lib/lemmy.ts` lists the
+  servers that kept a copy. Their pages have numbers, as a cursor only works
   on the server that made it, and start with the oldest story, like a book.
   Its bot cut stories at 10,000 characters, which about three in ten reach. Those
   say so and link to the rest. The author and full title are in the bot's intro,
@@ -150,8 +152,9 @@ branch that is pushed.
 
 ## Next steps
 
-1. Fetch new stories on a schedule, so that they are ready before a visit.
-2. Consider Cache Components, which will be the default in Next.js 17. It has to
-   fetch at least one community during the build.
+Nothing is planned. Fix what gets in the way of reading.
+
+For the playground, consider Cache Components, which will be the default in
+Next.js 17. It has to fetch at least one community during the build.
 
 @AGENTS.md

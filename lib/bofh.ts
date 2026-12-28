@@ -126,7 +126,7 @@ const allSeries = new Map<string, Series>([
   [
     originalBofh,
     {
-      // In the order of the fan's archive. The author's has these under 2000.
+      // In the order of the fan's archive. The author's has the others under 2000.
       stories: [
         ...earlyStories(beforeBofh, "genesis1", "genesis2", "genesis3"),
         ...episodes(2000, 1, 13, original),
@@ -135,7 +135,7 @@ const allSeries = new Map<string, Series>([
         ...earlyStories(original, "bofb1", "bofb2"),
         ...episodes(2000, 16, 21, original),
       ],
-      credit: `${getCredit("bofharchive.com, and seven that are not there from bofh.bjash.com")} The author's archive has these under the year 2000, but they are the original stories, which began on Usenet.`,
+      credit: `${getCredit("bofharchive.com, and seven that are not there from bofh.bjash.com")} The author's archive has the others under the year 2000, but these are the original stories, which began on Usenet.`,
       newer: { href: `/c/${bofh}`, title: "Next series: 1995 to 1999" },
     },
   ],

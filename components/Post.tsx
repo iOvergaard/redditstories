@@ -15,6 +15,14 @@ export default function Post({ post, isFirst, isPage }: Props) {
   return (
     <article className={styles.post} id={`story-${post.number ?? post.id}`}>
       <header>
+        <p className={styles.issue}>
+          {post.number && `Story ${post.number.toLocaleString("en")} · `}
+          {post.published ? (
+            <DateTime date={Date.parse(post.published)} />
+          ) : (
+            post.edition
+          )}
+        </p>
         <a target="_blank" rel="noopener noreferrer" href={post.commentsUrl}>
           <h2 aria-level={isPage ? 1 : undefined}>{post.title}</h2>
         </a>
@@ -42,12 +50,6 @@ export default function Post({ post, isFirst, isPage }: Props) {
       <footer>
         <p className={styles.byline}>
           <strong>{post.author}</strong>
-          &nbsp;|&nbsp;
-          {post.published ? (
-            <DateTime date={Date.parse(post.published)} />
-          ) : (
-            post.edition
-          )}
           &nbsp;|&nbsp;
           <a target="_blank" rel="noopener noreferrer" href={post.url}>
             Link

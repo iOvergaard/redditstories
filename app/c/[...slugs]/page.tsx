@@ -93,11 +93,16 @@ export default async function Page({ params }: Props) {
         {!!data.nextCursor && (
           <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
         )}
-        {isRemembered && !data.nextCursor && !data.newerUrl && <p>The end</p>}
-        {data.newerUrl && (
-          <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
-            Continues on {new URL(data.newerUrl).host.replace("www.", "")}
-          </a>
+        {isRemembered && !data.nextCursor && !data.newer && <p>The end</p>}
+        {data.newer && (
+          <Link
+            href={data.newer.href}
+            prefetch={false}
+            target={data.newer.href.startsWith("/") ? undefined : "_blank"}
+            rel="noopener noreferrer"
+          >
+            {data.newer.title}
+          </Link>
         )}
       </footer>
     </article>

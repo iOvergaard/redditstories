@@ -41,15 +41,27 @@ export default function Post({ post, isFirst }: Props) {
         <p className={styles.byline}>
           <strong>{post.author}</strong>
           &nbsp;|&nbsp;
-          <DateTime date={Date.parse(post.published)} />
+          {post.published ? (
+            <DateTime date={Date.parse(post.published)} />
+          ) : (
+            post.edition
+          )}
           &nbsp;|&nbsp;
           <a target="_blank" rel="noopener noreferrer" href={post.url}>
             Link
           </a>
-          &nbsp;|&nbsp;
-          <a target="_blank" rel="noopener noreferrer" href={post.commentsUrl}>
-            Comments ({post.comments})
-          </a>
+          {post.comments !== undefined && (
+            <>
+              &nbsp;|&nbsp;
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href={post.commentsUrl}
+              >
+                Comments ({post.comments})
+              </a>
+            </>
+          )}
         </p>
       </footer>
     </article>

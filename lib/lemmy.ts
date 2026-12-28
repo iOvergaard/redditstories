@@ -1,3 +1,4 @@
+import { bofh, getEpisodes } from "@/lib/bofh"
 import "server-only"
 
 // Set in next.config.js
@@ -17,7 +18,7 @@ const moved: Record<string, string[]> = {
 
 /** Archives get no new stories */
 export function isArchive(name: string) {
-  return name.endsWith(archiveSuffix)
+  return name.endsWith(archiveSuffix) || name === bofh
 }
 
 /** Finds the servers that have a community and the name that they use */
@@ -25,7 +26,7 @@ function locate(name: string): [servers: string[], name: string] {
   if (moved[name]) {
     return [moved[name], name]
   }
-  return isArchive(name)
+  return name.endsWith(archiveSuffix)
     ? [[archiveHost], name.slice(0, -archiveSuffix.length)]
     : [[host], name]
 }
@@ -43,10 +44,12 @@ export type Post = Image & {
   title: string
   text?: string
   author: string
-  published: string
+  published?: string
+  /** Shown when the date is not known */
+  edition?: string
   url: string
   commentsUrl: string
-  comments: number
+  comments?: number
   video?: string
   /** The page with the video, when the app cannot play it */
   videoPage?: string
@@ -57,6 +60,8 @@ export type Post = Image & {
 export type Community = {
   posts: Post[]
   nextCursor?: string
+  /** Where the stories continue after the last page */
+  newerUrl?: string
 }
 
 /**
@@ -223,6 +228,10 @@ export async function getCommunity(
   name: string,
   cursor?: string,
 ): Promise<Community | null> {
+  if (name === bofh) {
+    return getEpisodes(cursor)
+  }
+
   const [servers, community] = locate(name)
   // The cursors of Lemmy only work on the server that made them
   const isNumbered = servers.length > 1 && /^\d+$/.test(cursor ?? "1")

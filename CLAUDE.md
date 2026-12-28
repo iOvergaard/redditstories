@@ -63,6 +63,10 @@ structure and an open API. The name is from the Reddit days.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
   `next.config.js`.
 - Pages are cached for five minutes after their first visit.
+- The Bastard Operator From Hell (`lib/bofh.ts`) comes from the site of its author,
+  whose old FAQ asks for his name and copyright to be shown and the text unchanged.
+  Later episodes belong to The Register, so the last page links there. His site is
+  small and has no HTTPS, so each episode is fetched at most once a month.
 - Archives always start with the same stories, so `lib/place.ts` remembers on the
   phone where the reader stopped. The shortcut continues there, and saving for
   offline starts there. Other communities open with their newest stories.

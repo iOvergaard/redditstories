@@ -1,0 +1,76 @@
+import type { Community, Post } from "@/lib/lemmy"
+
+/**
+ * The Bastard Operator From Hell, from the archive of its author Simon Travaglia.
+ * The stories are his, so show them unchanged and with his name. The newer ones
+ * belong to The Register, so only link to those.
+ */
+export const bofh = "bofh@bofharchive.com"
+
+// It does not answer over HTTPS
+const site = "http://www.bofharchive.com"
+const newerUrl = "https://www.theregister.com/offbeat/bofh/"
+
+// The author does not plan to add more
+const episodesPerYear = [
+  [1995, 15],
+  [1996, 42],
+  [1997, 40],
+  [1998, 37],
+  [1999, 27],
+  [2000, 21],
+]
+const episodes = episodesPerYear.flatMap(([year, count]) =>
+  Array.from({ length: count }, (_, index) => ({ year, number: index + 1 })),
+)
+const episodesPerPage = 10
+
+async function getEpisode(year: number, number: number): Promise<Post> {
+  const file = `${year < 2000 ? `${year % 100}-` : year}${String(number).padStart(2, "0")}`
+  const url = `${site}/${year}/bastard${file}.html`
+  // They do not change, so do not bother that server more than once a month
+  const response = await fetch(url, { next: { revalidate: 30 * 24 * 3600 } })
+  if (!response.ok) {
+    throw new Error(`Request for ${url} failed with status ${response.status}`)
+  }
+
+  const html = await response.text()
+  // Some have a mistake in these tags, or an empty title before the real one
+  const parts =
+    /<h2[^>]*>([^<]+)<\/h[r2]>(.*?)(?:<a [^>]*href="[^"]*index|<script)/is
+  const [, title, story] = parts.exec(html) ?? []
+  if (!story) {
+    throw new Error(`No story found in ${url}`)
+  }
+
+  return {
+    id: year * 100 + number,
+    title: title.trim().replaceAll("&amp;", "&").replaceAll("&eacute;", "é"),
+    // An empty line would end the HTML and start Markdown
+    text: story
+      .replace(/<a [^>]*href="\d{4}\.html".*/is, "")
+      .replace(/\n\s*\n/g, "\n"),
+    author: "© Simon Travaglia",
+    edition: `${year}, episode ${number}`,
+    url,
+    commentsUrl: url,
+  }
+}
+
+export async function getEpisodes(cursor = "1"): Promise<Community | null> {
+  const page = Number(cursor)
+  const start = (page - 1) * episodesPerPage
+  const shown = episodes.slice(start, start + episodesPerPage)
+  if (!(page >= 1) || !shown.length) {
+    return null
+  }
+
+  const hasMore = start + episodesPerPage < episodes.length
+  return {
+    posts: await Promise.all(
+      shown.map(({ year, number }) => getEpisode(year, number)),
+    ),
+    nextCursor: hasMore ? String(page + 1) : undefined,
+    newerUrl: hasMore ? undefined : newerUrl,
+  }
+}

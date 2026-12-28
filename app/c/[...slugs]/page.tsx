@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: `c/${community}`,
-    description: `c/${community} on Lemmy`,
+    description: `Stories from ${community}`,
   }
 }
 
@@ -75,6 +75,14 @@ export default async function Page({ params }: Props) {
           <>
             &nbsp;|&nbsp;
             <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
+          </>
+        )}
+        {data.newerUrl && (
+          <>
+            &nbsp;|&nbsp;
+            <a target="_blank" rel="noopener noreferrer" href={data.newerUrl}>
+              Continues on {new URL(data.newerUrl).host.replace("www.", "")}
+            </a>
           </>
         )}
       </footer>

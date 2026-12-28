@@ -53,7 +53,7 @@ export default async function Page({ params }: Props) {
       ) : (
         <p>This community has no posts</p>
       )}
-      <footer>
+      <footer className={styles.footer}>
         <Link href={`/c/${community}`}>Refresh 🔃</Link>
         {!!data.nextCursor && (
           <>

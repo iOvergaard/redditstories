@@ -30,3 +30,8 @@
 .empty {
   text-align: center;
 }
+
+.footer a {
+  display: inline-block;
+  padding: 0.75rem 0;
+}

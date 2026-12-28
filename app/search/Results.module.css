@@ -1,14 +1,16 @@
 .list {
+  width: 100%;
   padding: 0;
   list-style: none;
 }
 
 .list li {
-  margin: 1rem 0;
   word-break: break-word;
 }
 
 .list a {
+  display: block;
+  padding: 1rem 0 0.25rem;
   text-decoration: underline;
 }
 

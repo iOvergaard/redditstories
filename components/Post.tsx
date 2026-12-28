@@ -35,8 +35,6 @@ export default function Post({ post, isFirst }: Props) {
           <a target="_blank" rel="noopener noreferrer" href={post.commentsUrl}>
             Comments ({post.comments})
           </a>
-          &nbsp;|&nbsp;
-          <strong>⬆️ {post.upvotes}</strong>
         </p>
       </footer>
     </article>

@@ -1,5 +1,7 @@
 import { Metadata } from "next"
+import Link from "next/link"
 import { notFound } from "next/navigation"
+import styles from "./PostPage.module.css"
 import Post from "@/components/Post"
 import { getPost } from "@/lib/lemmy"
 
@@ -29,5 +31,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { id } = await params
-  return <Post post={await findPost(id)} isFirst />
+  return (
+    <>
+      <Post post={await findPost(id)} isFirst />
+      <footer className={styles.footer}>
+        <Link href="/" prefetch={false}>
+          ← RedditStories
+        </Link>
+      </footer>
+    </>
+  )
 }

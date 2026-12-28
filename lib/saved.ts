@@ -1,0 +1,112 @@
+import type { Dispatch } from "react"
+
+/**
+ * Saves communities on the phone. Each one has its own cache with everything that
+ * its pages need, so it keeps working after an update of the app and is easy to
+ * remove. The service worker in public/sw.js reads from these caches.
+ */
+const prefix = "saved:"
+const infoKey = "/saved-info"
+const maxPages = 4
+
+export type SavedCommunity = {
+  path: string
+  stories: number
+  bytes: number
+  savedAt: number
+}
+
+export async function getSaved(): Promise<SavedCommunity[]> {
+  const names = (await caches.keys()).filter(name => name.startsWith(prefix))
+  const saved = await Promise.all(
+    names.map(async name => (await caches.open(name)).match(infoKey)),
+  )
+  // A cache without this is not complete
+  const infos: SavedCommunity[] = await Promise.all(
+    saved.flatMap(response => response?.json() ?? []),
+  )
+  return infos.sort((a, b) => b.savedAt - a.savedAt)
+}
+
+export async function removeSaved(path: string, except?: string) {
+  const names = await caches.keys()
+  await Promise.all(
+    names
+      .filter(name => name.startsWith(`${prefix}${path}:`) && name !== except)
+      .map(name => caches.delete(name)),
+  )
+}
+
+export async function saveCommunity(
+  path: string,
+  onProgress: Dispatch<string>,
+) {
+  await navigator.serviceWorker.register("/sw.js")
+  // Ask the browser not to remove this when it needs space
+  await navigator.storage?.persist?.()
+
+  const name = `${prefix}${path}:${Date.now()}`
+  const cache = await caches.open(name)
+  let stories = 0
+  let bytes = 0
+
+  async function save(url: string, key = url) {
+    const response = await fetch(url, { cache: "no-store" })
+    if (!response.ok) {
+      throw new Error(
+        `Request for ${url} failed with status ${response.status}`,
+      )
+    }
+    bytes += (await response.clone().blob()).size
+    await cache.put(key, response.clone())
+    return response
+  }
+
+  async function savePage(url: string) {
+    const html = await (await save(url)).text()
+
+    // Scripts and styles, also those that are only named in a script
+    const files = new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g))
+    await Promise.all(
+      [...files].map(async file => {
+        const existing = await caches.match(file)
+        return existing ? cache.put(file, existing) : save(file)
+      }),
+    )
+
+    return new DOMParser().parseFromString(html, "text/html")
+  }
+
+  try {
+    let next: string | null | undefined = path
+    for (let page = 1; next && page <= maxPages; page++) {
+      onProgress(`Saving page ${page}…`)
+      const html: Document = await savePage(next)
+      stories += html.querySelectorAll("article article").length
+
+      // The stories are still worth reading when an image is missing
+      await Promise.allSettled(
+        [...html.querySelectorAll('img[src^="/_next/image"]')].map(image => {
+          const url = new URL(image.getAttribute("src")!, location.origin)
+          const original = url.searchParams.get("url")!
+          const key = `/_next/image?${new URLSearchParams({ url: original })}`
+          return save(`${key}&w=828&q=75`, key)
+        }),
+      )
+
+      next = html.querySelector('a[href*="?pageCursor="]')?.getAttribute("href")
+    }
+
+    // The app starts at the first, and the service worker shows the second for
+    // pages that are not saved
+    await savePage("/")
+    await savePage("/saved")
+
+    const info: SavedCommunity = { path, stories, bytes, savedAt: Date.now() }
+    await cache.put(infoKey, Response.json(info))
+    await removeSaved(path, name)
+  } catch (error) {
+    await caches.delete(name)
+    throw error
+  }
+}

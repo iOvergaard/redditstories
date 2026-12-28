@@ -1,0 +1,26 @@
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  margin: 1rem 0;
+  word-break: break-word;
+}
+
+.list a {
+  text-decoration: underline;
+}
+
+.list small {
+  display: block;
+}
+
+.list button {
+  padding: 0.5em;
+  background: none;
+  color: inherit;
+  border: none;
+  font: inherit;
+  text-decoration: underline;
+}

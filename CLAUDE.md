@@ -100,8 +100,8 @@ structure and an open API. The name is from the Reddit days.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
-  GIFs, the collage and images that the server does not load are not saved. Failed downloads are tried
-  three more times.
+  GIFs, the collage and images that the server does not load are not saved. Failed
+  downloads are tried three more times.
 
 ## Easy to break
 

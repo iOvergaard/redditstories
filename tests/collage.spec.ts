@@ -1,0 +1,216 @@
+import type { Page } from "@playwright/test"
+import {
+  bofh,
+  expect,
+  expectScroll,
+  getNextPageLink,
+  getScroll,
+  nosleep,
+  open,
+  test,
+  tifu,
+} from "./helpers"
+
+const pictures = "/c/pics?view=collage"
+const gifs = "/c/gifs?view=collage"
+
+const getTiles = (page: Page) => page.locator("li a[id^=tile-]")
+const getViewer = (page: Page) => page.getByRole("dialog")
+
+const getTileIds = (page: Page) =>
+  getTiles(page).evaluateAll(tiles =>
+    tiles.map(tile => tile.id.replace("tile-", "")),
+  )
+
+/** Waits until this picture fills the screen, and the address names it */
+async function expectPicture(page: Page, id: string) {
+  await expect(page).toHaveURL(new RegExp(`#photo-${id}$`))
+  await expect(page.locator(`#photo-${id}`)).toBeInViewport({ ratio: 0.9 })
+}
+
+/** Moves on like a swipe, which the browser does by itself on a phone */
+async function swipeTo(page: Page, id: string) {
+  await page
+    .locator(`#photo-${id}`)
+    .evaluate(slide => slide.scrollIntoView({ behavior: "smooth" }))
+  await expectPicture(page, id)
+}
+
+test("a community with pictures links to its collage and back", async ({
+  page,
+}) => {
+  await open(page, "/c/pics")
+  await page.getByRole("link", { name: "Show as a collage" }).click()
+  await expect(page).toHaveURL(pictures)
+  expect(await getTiles(page).count()).toBeGreaterThan(9)
+
+  await getNextPageLink(page).click()
+  await expect(page).toHaveURL(/\?view=collage&pageCursor=\w+$/)
+  const cursor = new URL(page.url()).searchParams.get("pageCursor")
+  await page.getByRole("link", { name: "Show as a list" }).click()
+  await expect(page).toHaveURL(`/c/pics?pageCursor=${cursor}`)
+})
+
+for (const path of [nosleep, tifu, bofh, "/c/technology"]) {
+  test(`${path} is for reading, so it has no link to a collage`, async ({
+    page,
+  }) => {
+    await open(page, path)
+    await expect(page.getByText("Show as a collage")).toHaveCount(0)
+  })
+}
+
+test("each row fills the width, with pictures that are equally high", async ({
+  page,
+}) => {
+  await open(page, pictures)
+  const boxes = await getTiles(page).evaluateAll(tiles =>
+    tiles.map(tile => {
+      const { top, height, right } = tile.getBoundingClientRect()
+      return { top: Math.round(top), height: Math.round(height), right }
+    }),
+  )
+  const rows = Object.values(Object.groupBy(boxes, ({ top }) => top))
+  expect(rows.length).toBeGreaterThan(3)
+  // The last one can be too short to fill
+  for (const row of rows.slice(0, -1)) {
+    expect(Math.abs(row!.at(-1)!.right - 390)).toBeLessThan(2)
+    expect(new Set(row!.map(({ height }) => height)).size).toBe(1)
+  }
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390)
+})
+
+test.describe("a picture", () => {
+  test("opens after a tap, and going back closes it", async ({ page }) => {
+    await open(page, pictures)
+    const ids = await getTileIds(page)
+    await page.locator(`#tile-${ids[6]}`).scrollIntoViewIfNeeded()
+    const scroll = await getScroll(page)
+    await page.locator(`#tile-${ids[6]}`).click()
+    await expectPicture(page, ids[6])
+
+    await swipeTo(page, ids[7])
+    await page.goBack()
+    await expect(getViewer(page)).toHaveCount(0)
+    await expect(page).toHaveURL(pictures)
+    await expect(page.locator(`#tile-${ids[7]}`)).toBeInViewport()
+    expect(Math.abs((await getScroll(page)) - scroll)).toBeLessThan(664)
+  })
+
+  test("is where the collage continues after swiping far", async ({ page }) => {
+    await open(page, pictures)
+    const ids = await getTileIds(page)
+    await page.locator(`#tile-${ids[0]}`).click()
+    await expectPicture(page, ids[0])
+    const far = ids[19]
+    await page
+      .locator(`#photo-${far}`)
+      .evaluate(slide => slide.scrollIntoView())
+    await expectPicture(page, far)
+
+    await page.getByRole("button", { name: "Close" }).click()
+    await expect(getViewer(page)).toHaveCount(0)
+    await expect(page.locator(`#tile-${far}`)).toBeInViewport({ ratio: 0.9 })
+  })
+
+  test("has an address that opens it, also after a reload", async ({
+    page,
+  }) => {
+    await open(page, pictures)
+    const [, , , id] = await getTileIds(page)
+    // Only the part after # changes, which does not load the page again
+    await page.goto("/saved")
+    await open(page, `${pictures}#photo-${id}`)
+    await expectPicture(page, id)
+    await page.reload()
+    await expectPicture(page, id)
+
+    // There is no page before it to go back to
+    await page.keyboard.press("Escape")
+    await expect(getViewer(page)).toHaveCount(0)
+    await expect(page).toHaveURL(pictures)
+  })
+
+  test("leads to its post, and going back shows it again", async ({ page }) => {
+    await open(page, pictures)
+    const [id] = await getTileIds(page)
+    await getTiles(page).first().click()
+    await expectPicture(page, id)
+    await page.locator(`#photo-${id} figcaption a`).first().click()
+    await expect(page).toHaveURL(new RegExp(`/post/${id.split("-")[0]}$`))
+    await expect(getViewer(page)).toHaveCount(0)
+
+    await page.goBack()
+    await expectPicture(page, id)
+    await page.goBack()
+    await expect(getViewer(page)).toHaveCount(0)
+    await expect(getTiles(page)).not.toHaveCount(0)
+  })
+
+  test("is followed by the next page after the last one", async ({ page }) => {
+    await open(page, pictures)
+    await getTiles(page).first().click()
+    // The page behind it has the same link
+    const next = getViewer(page).getByRole("link", { name: /^Next page/ })
+    await next.evaluate(link => link.scrollIntoView())
+    await next.click()
+    await expect(page).toHaveURL(/\?view=collage&pageCursor=\w+$/)
+    await expect(getViewer(page)).toHaveCount(0)
+    await expectScroll(page, 0)
+  })
+})
+
+test.describe("before the scripts have arrived", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("a tap opens the post", async ({ page }) => {
+    await page.goto(pictures)
+    await getTiles(page).first().click()
+    await expect(page).toHaveURL(/\/post\/\d+$/)
+  })
+})
+
+test("a GIF waits for a tap, also after a swipe", async ({ page, baseURL }) => {
+  const downloads: string[] = []
+  page.on("request", request => {
+    const url = request.url()
+    // The server makes the others smaller, or makes a still of them
+    if (
+      ["image", "media"].includes(request.resourceType()) &&
+      !url.startsWith("data:") &&
+      !url.startsWith(new URL("/_next/image?", baseURL).href)
+    ) {
+      downloads.push(url)
+    }
+  })
+  await open(page, gifs)
+  await page.waitForLoadState("networkidle")
+  expect(downloads).toEqual([])
+
+  // Both with a still, next to each other
+  const ids = await getTiles(page).evaluateAll(tiles =>
+    tiles.map(tile =>
+      tile.querySelector("img") && tile.textContent === "GIF"
+        ? tile.id.replace("tile-", "")
+        : "",
+    ),
+  )
+  const index = ids.findIndex((id, index) => id && ids[index + 1])
+  expect(index).toBeGreaterThan(-1)
+
+  await page.locator(`#tile-${ids[index]}`).click()
+  await expectPicture(page, ids[index])
+  await expect.poll(() => downloads.length).toBe(1)
+
+  await swipeTo(page, ids[index + 1])
+  const play = page.locator(`#photo-${ids[index + 1]} button`)
+  await expect(play).toHaveText("▶ GIF")
+  expect(downloads).toHaveLength(1)
+  await play.click()
+  await expect.poll(() => downloads.length).toBe(2)
+})
+
+test("a wrong page of a collage is Not Found", async ({ request }) => {
+  const address = `${pictures}&pageCursor=garbage`
+  expect((await request.get(address)).status()).toBe(404)
+})

@@ -100,7 +100,7 @@ structure and an open API. The name is from the Reddit days.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
-  GIFs and images from other servers are not saved. Failed downloads are tried
+  GIFs, the collage and images that the server does not load are not saved. Failed downloads are tried
   three more times.
 
 ## Easy to break
@@ -127,7 +127,8 @@ structure and an open API. The name is from the Reddit days.
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".
 - **Images.** Anyone can post an image on Lemmy. The server only loads those that
-  `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. The
+  `LEMMY_HOST` itself is hosting, and small versions from a few other large Lemmy
+  servers (`IMAGE_HOSTS` in `next.config.js`), so keep `next` and `sharp` up to date. The
   browser loads others after a tap, and all GIFs, as Next.js does not resize them.
 - **Images in text.** Lemmy has no galleries, so posts with several images have
   them in their text. `PostText` splits the text around them and shows them with
@@ -135,10 +136,11 @@ structure and an open API. The name is from the Reddit days.
   or anyone could make the phone load images from any server.
 - **Placeholders.** Make them from the small versions that Lemmy offers. Originals
   and even some thumbnails are many megabytes each, and Vercel stopped image
-  communities after ten seconds.
-- **Stills.** Lemmy makes them of its own GIFs and videos (`?format=jpg`). It only does
-  so for files on `LEMMY_HOST`, and a large GIF can take longer than the page waits. The
-  collage then shows a title, as it does for pictures on other servers.
+  communities after ten seconds. They are kept for a day, or the servers would get the
+  same requests every five minutes.
+- **Stills.** Lemmy makes them of its own GIFs and videos (`?format=jpg`). A large GIF
+  can take longer than the page waits. The collage then shows a title, as it does for
+  pictures that the server does not load.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.

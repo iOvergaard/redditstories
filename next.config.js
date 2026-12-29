@@ -2,6 +2,15 @@
 // any address on this server also works here.
 const LEMMY_HOST = process.env.LEMMY_HOST || 'lemmy.world';
 
+// Large Lemmy servers that host many of the pictures that LEMMY_HOST has no copy of
+const IMAGE_HOSTS = [
+  'lemmy.zip',
+  'sh.itjust.works',
+  'lemmy.ca',
+  'programming.dev',
+  'feddit.dk',
+];
+
 const ContentSecurityPolicy = `
   default-src 'self';
   script-src 'self' 'unsafe-inline' 'unsafe-eval';
@@ -51,9 +60,22 @@ module.exports = {
   images: {
     // AVIF is about a quarter smaller than WebP
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: [{ protocol: 'https', hostname: LEMMY_HOST }],
+    remotePatterns: [
+      { protocol: 'https', hostname: LEMMY_HOST },
+      // Only the small versions that lib/lemmy.ts asks for
+      ...IMAGE_HOSTS.flatMap(hostname =>
+        ['?format=webp&thumbnail=1024', '?format=jpg&thumbnail=512'].map(
+          search => ({
+            protocol: 'https',
+            hostname,
+            pathname: '/pictrs/image/*',
+            search,
+          }),
+        ),
+      ),
+    ],
   },
-  env: { LEMMY_HOST },
+  env: { LEMMY_HOST, IMAGE_HOSTS: IMAGE_HOSTS.join(' ') },
   async rewrites() {
     return {
       // Lemmy keeps the page in the query string, but reading that in the page

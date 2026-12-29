@@ -3,6 +3,7 @@ import "server-only"
 
 // Set in next.config.js
 const host = process.env.LEMMY_HOST as string
+const imageHosts = (process.env.IMAGE_HOSTS as string).split(" ")
 
 // Copied stories from Reddit until August 2026. Other servers do not have most of
 // them, so its communities are read from the server itself.
@@ -34,7 +35,7 @@ function locate(name: string): [servers: string[], name: string] {
 }
 
 export type Image = {
-  /** Hosted by Lemmy, so the server can resize it */
+  /** Hosted by a Lemmy server that we know, so our server can resize it */
   image?: string
   thumbnail?: string
   /** For the browser to get when the server can not, mostly large GIFs */
@@ -110,10 +111,21 @@ async function request(
 
 /**
  * Posts can link to files anywhere on the internet. The server downloads images
- * to resize them, so only accept those that the Lemmy server itself is hosting.
+ * to resize them, so only accept those that the Lemmy server itself is hosting,
+ * and small versions of those on a few others.
  */
 function isHosted(url?: string) {
   return !!url?.startsWith(`https://${host}/`)
+}
+
+/** Finds the file on one of the other servers, without any options */
+function findFile(address?: string) {
+  const url = URL.parse(address ?? "")
+  return url?.protocol === "https:" &&
+    imageHosts.includes(url.host) &&
+    /^\/pictrs\/image\/[\w-]+\.\w+$/.test(url.pathname)
+    ? url.origin + url.pathname
+    : undefined
 }
 
 function isHttps(url?: string) {
@@ -125,7 +137,8 @@ function isHttps(url?: string) {
  * GIF it has all the images in one file, of which others only show the first.
  */
 function getStill(file?: string) {
-  return isHosted(file) ? `${file}?format=jpg&thumbnail=512` : undefined
+  const hosted = isHosted(file) ? file : findFile(file)
+  return hosted && `${hosted}?format=jpg&thumbnail=512`
 }
 
 /**
@@ -137,8 +150,18 @@ function describeImage(
   original?: string,
   thumbnail?: string,
 ): Image {
-  return hosted?.endsWith(".gif")
-    ? { originalImage: hosted, still: getStill(hosted) }
+  if (hosted?.endsWith(".gif")) {
+    return { originalImage: hosted, still: getStill(hosted) }
+  }
+
+  const file = findFile(hosted)
+  return file
+    ? {
+        // The sizes that next.config.js allows
+        image: `${file}?format=webp&thumbnail=1024`,
+        thumbnail: `${file}?format=webp&thumbnail=256`,
+        originalImage: original,
+      }
     : { image: hosted, thumbnail, originalImage: original }
 }
 
@@ -167,7 +190,7 @@ export function getMedia(address: string): (Image & { video?: string }) | null {
   const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
   // Without its options, as the server asks for other sizes
   return describeImage(
-    isLemmy ? url.origin + url.pathname : undefined,
+    isLemmy ? url.origin + url.pathname : findFile(url.href),
     url.href,
   )
 }
@@ -242,6 +265,8 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     ? post.thumbnail_url
     : undefined
 
+  const picture = isImage ? post.url : undefined
+
   return {
     id: post.id,
     title: post.name,
@@ -252,8 +277,10 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     commentsUrl,
     comments: counts.comments,
     ...describeImage(
-      isImage && isHosted(post.url) ? post.url : thumbnail,
-      isImage && isHttps(post.url) ? post.url : undefined,
+      isHosted(picture)
+        ? picture
+        : (thumbnail ?? findFile(picture) ?? findFile(post.thumbnail_url)),
+      isHttps(picture) ? picture : undefined,
       thumbnail,
     ),
     alt: post.alt_text,

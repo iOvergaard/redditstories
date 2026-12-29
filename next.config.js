@@ -61,6 +61,19 @@ module.exports = {
       beforeFiles: [
         {
           source: '/c/:name',
+          has: [
+            { type: 'query', key: 'view', value: 'collage' },
+            { type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' },
+          ],
+          destination: '/collage/:name/:cursor',
+        },
+        {
+          source: '/c/:name',
+          has: [{ type: 'query', key: 'view', value: 'collage' }],
+          destination: '/collage/:name',
+        },
+        {
+          source: '/c/:name',
           has: [{ type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' }],
           destination: '/c/:name/:cursor',
         },

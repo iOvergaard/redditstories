@@ -7,7 +7,9 @@ import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import ReadingPlace from "@/components/ReadingPlace"
 import SaveButton from "@/components/SaveButton"
+import { hasPictures } from "@/lib/collage"
 import { getCommunity, isArchive } from "@/lib/lemmy"
+import { getName } from "@/lib/params"
 
 type Props = {
   params: Promise<{ slugs: string[] }>
@@ -21,15 +23,6 @@ export const maxDuration = 30
 // Build no pages up front, but cache each one after its first visit
 export function generateStaticParams() {
   return []
-}
-
-function getName(slug: string) {
-  try {
-    return decodeURIComponent(slug)
-  } catch {
-    // Like /c/%25
-    notFound()
-  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -71,6 +64,16 @@ export default async function Page({ params }: Props) {
           next={next}
           total={data.numbered?.total}
         />
+      )}
+      {hasPictures(data.posts) && (
+        <p className={styles.view}>
+          <Link
+            href={`${path}?view=collage${cursor ? `&pageCursor=${cursor}` : ""}`}
+            prefetch={false}
+          >
+            Show as a collage
+          </Link>
+        </p>
       )}
       {data.numbered && <GoToStory path={path} {...data.numbered} />}
       {(isRemembered || (!cursor && data.posts.length > 0)) && (

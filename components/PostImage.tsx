@@ -2,29 +2,12 @@ import "server-only"
 
 import React from "react"
 import Image from "next/image"
-import { getPlaiceholder } from "plaiceholder"
 import type { Image as ImageData } from "@/lib/lemmy"
+import { getPlaceholder } from "@/lib/placeholder"
 
 type Props = ImageData & {
   alt?: string
   preload?: boolean
-}
-
-async function getPlaceholder(src: string) {
-  // Even thumbnails can be many megabytes, so ask Lemmy for a small version
-  const url = `${src}?format=webp&thumbnail=256`
-  // One slow image should not hold up the page until Vercel stops it
-  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
-  if (!response.ok) {
-    throw new Error(`Request for image failed with status ${response.status}`)
-  }
-
-  const file = Buffer.from(await response.arrayBuffer())
-  const { base64, metadata } = await getPlaiceholder(file)
-  return {
-    blurDataURL: base64,
-    aspectRatio: metadata.width / metadata.height,
-  }
 }
 
 export default async function PostImage({

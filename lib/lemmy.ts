@@ -39,6 +39,8 @@ export type Image = {
   thumbnail?: string
   /** For the browser to get when the server can not, mostly large GIFs */
   originalImage?: string
+  /** A picture that Lemmy makes of a GIF or a video, to show before it plays */
+  still?: string
   /** What the image shows, for people who cannot see it */
   alt?: string
 }
@@ -119,6 +121,14 @@ function isHttps(url?: string) {
 }
 
 /**
+ * Not all videos have a thumbnail, but Lemmy can make a picture of its own. For a
+ * GIF it has all the images in one file, of which others only show the first.
+ */
+function getStill(file?: string) {
+  return isHosted(file) ? `${file}?format=jpg&thumbnail=512` : undefined
+}
+
+/**
  * Next.js does not resize GIFs and one can be many megabytes, so the browser gets
  * those after a tap. The copy on the Lemmy server often outlives the original.
  */
@@ -128,7 +138,7 @@ function describeImage(
   thumbnail?: string,
 ): Image {
   return hosted?.endsWith(".gif")
-    ? { originalImage: hosted }
+    ? { originalImage: hosted, still: getStill(hosted) }
     : { image: hosted, thumbnail, originalImage: original }
 }
 
@@ -152,7 +162,7 @@ export function getMedia(address: string): (Image & { video?: string }) | null {
     return null
   }
   if (isVideoFile(url.href)) {
-    return { video: getVideoSource(url.href) }
+    return { video: getVideoSource(url.href), still: getStill(url.href) }
   }
   const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
   // Without its options, as the server asks for other sizes
@@ -167,7 +177,7 @@ const videoSites =
   /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|streamable\.com|redgifs\.com)$/
 
 /** Finds the file of a video, or else the page to watch it on */
-function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
+function describeVideo(post: any): Pick<Post, "video" | "videoPage" | "still"> {
   const type = post.url_content_type ?? ""
   const isVideo = type ? type.startsWith("video/") : isVideoFile(post.url)
   // For a page with a video, Lemmy often knows the file
@@ -176,7 +186,8 @@ function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
     : undefined
   const file = isVideo ? post.url : embed
   if (isHttps(file)) {
-    return { video: getVideoSource(file) }
+    const still = getStill(file)
+    return { video: getVideoSource(file), ...(still && { still }) }
   }
 
   const page = URL.parse(post.url)

@@ -13,6 +13,8 @@ type Props = {
   path: string
   /** The address of this page, which is the same as the path for the first one */
   page: string
+  /** The address of the next page */
+  next?: string
   /** How many stories there are, when they have numbers */
   total?: number
 }
@@ -27,7 +29,7 @@ const getPage = (href: string) =>
   Number(/pageCursor=(\d+)/.exec(href)?.[1] ?? 1)
 
 /** Remembers which story the reader is at, see lib/place.ts */
-export default function ReadingPlace({ path, page, total }: Props) {
+export default function ReadingPlace({ path, page, next, total }: Props) {
   const place = usePlace(path)
   // Next.js changes the address after it renders the page, so reading it directly
   // gives that of the previous page. React checks this again when it has changed.
@@ -48,7 +50,13 @@ export default function ReadingPlace({ path, page, total }: Props) {
 
   // The address leads to the start of the story, so go on to the line
   useLayoutEffect(() => {
-    const { href, line } = getPlace(path) ?? {}
+    let place = getPlace(path)
+    // The reader went back without reading the next page
+    if (hash && place?.previous?.href === page + hash) {
+      place = place.previous
+      setPlace(path, place)
+    }
+    const { href, line } = place ?? {}
     if (!hash || !line || href !== page + hash) {
       return
     }
@@ -63,6 +71,35 @@ export default function ReadingPlace({ path, page, total }: Props) {
     })
     return () => cancelAnimationFrame(frame)
   }, [path, page, hash])
+
+  const save = (story: Element, line: number, previous?: Place) => {
+    const href = `${page}#${story.id}`
+    // The back button and a reload go to the story that the address names. With its
+    // own state, Next.js leaves this alone. Otherwise it stops opening a page that
+    // the reader has just tapped on.
+    history.replaceState(history.state, "", href)
+    setPlace(path, {
+      href,
+      line,
+      title: story.querySelector("h2")?.textContent ?? "",
+      position: total
+        ? `story ${getStory(href).toLocaleString("en")} of ${total.toLocaleString("en")}`
+        : undefined,
+      next,
+      previous,
+    })
+  }
+
+  // Who goes on to the next page has finished the previous one, so do not wait until
+  // the reader scrolls
+  const arrive = useEffectEvent(() => {
+    const story = document.querySelector("article[id]")
+    const old = getPlace(path)
+    const isFirst = !location.hash || location.hash === `#${story?.id}`
+    if (story && old?.next === page && isFirst) {
+      save(story, 0, old)
+    }
+  })
 
   const remember = useEffectEvent((story: Element, start: number) => {
     const old = getPlace(path)
@@ -80,7 +117,7 @@ export default function ReadingPlace({ path, page, total }: Props) {
     if (isNamed && old?.href === href) {
       const moved = Math.abs(line - (old.line ?? 0)) * height
       if (!isAtTop && moved > 20) {
-        setPlace(path, { ...old, line })
+        setPlace(path, { ...old, line, next, previous: undefined })
       }
       return
     }
@@ -93,33 +130,29 @@ export default function ReadingPlace({ path, page, total }: Props) {
       return
     }
 
-    // The back button and a reload go to the story that the address names. With its
-    // own state, Next.js leaves this alone. Otherwise it stops opening a page that
-    // the reader has just tapped on.
-    history.replaceState(history.state, "", href)
-    setPlace(path, {
-      href,
-      line,
-      title: story.querySelector("h2")?.textContent ?? "",
-      position: total
-        ? `story ${getStory(href).toLocaleString("en")} of ${total.toLocaleString("en")}`
-        : undefined,
-    })
+    save(story, line)
   })
+
+  // Right away, as the reader can close the app as soon as the page shows
+  useLayoutEffect(() => arrive(), [path, page])
 
   useEffect(() => {
     // Where the address leads to
     const named = document.getElementById(location.hash.slice(1))
     const start = named ? named.getBoundingClientRect().top + scrollY : 0
     let previous: Element | null | undefined
+    let remembered = ""
     const timer = setInterval(() => {
       // The story that is a quarter of the screen from the top
       const story = document
         .elementFromPoint(innerWidth / 2, innerHeight / 4)
         ?.closest("article[id]")
-      // Seen twice, so the reader does not just scroll past it
-      if (story && story === previous) {
+      // Seen twice, so the reader does not just scroll past it. Then only after
+      // scrolling, or a tab that is left open undoes what is read in another.
+      const seen = `${story?.id} ${scrollY}`
+      if (story && story === previous && seen !== remembered) {
         remember(story, start)
+        remembered = seen
       }
       previous = story
     }, 1500)

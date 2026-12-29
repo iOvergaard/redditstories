@@ -55,6 +55,7 @@ export default async function Page({ params }: Props) {
   }
 
   const path = `/c/${community}`
+  const next = data.nextCursor && `${path}?pageCursor=${data.nextCursor}`
   // Archives open where the reader stopped, which is rarely the first page
   const isRemembered = isArchive(community) && data.posts.length > 0
 
@@ -67,6 +68,7 @@ export default async function Page({ params }: Props) {
         <ReadingPlace
           path={path}
           page={cursor ? `${path}?pageCursor=${cursor}` : path}
+          next={next}
           total={data.numbered?.total}
         />
       )}
@@ -89,11 +91,9 @@ export default async function Page({ params }: Props) {
             Refresh 🔃
           </Link>
         )}
-        {!isRemembered && !!data.nextCursor && <>&nbsp;|&nbsp;</>}
-        {!!data.nextCursor && (
-          <NextPageLink href={`${path}?pageCursor=${data.nextCursor}`} />
-        )}
-        {isRemembered && !data.nextCursor && !data.newer && <p>The end</p>}
+        {!isRemembered && !!next && <>&nbsp;|&nbsp;</>}
+        {!!next && <NextPageLink href={next} />}
+        {isRemembered && !next && !data.newer && <p>The end</p>}
         {data.newer && (
           <Link
             href={data.newer.href}

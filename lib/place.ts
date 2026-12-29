@@ -13,6 +13,10 @@ export type Place = {
   line?: number
   /** Like "story 312 of 1,015", which the reader can enter on another device */
   position?: string
+  /** The page that comes after this one */
+  next?: string
+  /** Where the reader went on from, until the reader is reading here */
+  previous?: Place
 }
 
 const getKey = (path: string) => `place:${path}`

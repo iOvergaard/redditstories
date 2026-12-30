@@ -21,7 +21,12 @@ export default function NextPageLink({ href }: Props) {
       ([{ isIntersecting }]) => {
         if (isIntersecting) {
           observer.disconnect()
-          fetch(href, { method: "HEAD", cache: "no-store" }).catch(() => {})
+          fetch(href, {
+            method: "HEAD",
+            cache: "no-store",
+            // Only a tap chooses the list or the collage, see lib/view.ts
+            credentials: "omit",
+          }).catch(() => {})
         }
       },
       // About five screens before the link

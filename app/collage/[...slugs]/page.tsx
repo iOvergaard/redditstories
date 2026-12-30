@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-/** The pictures of /c/name?view=collage, see the rewrite in next.config.js */
+/** The pictures of /c/name for who chose the collage, see next.config.js */
 export default async function Page({ params }: Props) {
   const { slugs } = await params
   const community = getName(slugs[0])

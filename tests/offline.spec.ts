@@ -83,21 +83,30 @@ test("the collage of a saved community shows the saved list", async ({
   context,
 }) => {
   await open(page, "/c/pics")
-  await save(page)
   await page.getByRole("link", { name: "Show as a collage" }).click()
-  await expect(page).toHaveURL("/c/pics?view=collage")
+  await expect(getStories(page)).toHaveCount(0)
+  await save(page)
   await context.setOffline(true)
 
   // The app remembers the collage, but only has the list
   await page.goto("/c/pics")
   await expect(getStories(page)).not.toHaveCount(0)
-  await expect(page).toHaveURL("/c/pics")
+  // The address is the same before and after the tap, so wait for the page
+  const isLoaded = page.waitForEvent("load")
   await page.getByRole("link", { name: "Show as a collage" }).click()
-  await expect(page).toHaveURL("/c/pics")
+  await isLoaded
   await expect(getStories(page)).not.toHaveCount(0)
+  await expect(page).toHaveURL("/c/pics")
 
   await page.goto("/saved")
   await page.getByRole("listitem").getByRole("link").click()
   await expect(page).toHaveURL("/c/pics")
   await expect(getStories(page)).not.toHaveCount(0)
+
+  // The app does not try the connection again for five seconds
+  await context.setOffline(false)
+  await expect(async () => {
+    await page.goto("/c/pics")
+    await expect(getStories(page)).toHaveCount(0, { timeout: 1000 })
+  }).toPass()
 })

@@ -45,6 +45,17 @@ const securityHeaders = [
   }
 ];
 
+// The reader chooses a view with ?view=, and the server remembers it in a cookie that
+// the browser only sends for that community
+const COMMUNITY = '/c/:name([\\w.@-]+)';
+const isCollage = [
+  { has: [{ type: 'query', key: 'view', value: 'collage' }] },
+  {
+    has: [{ type: 'cookie', key: 'view', value: 'collage' }],
+    missing: [{ type: 'query', key: 'view' }],
+  },
+];
+
 /** @type {import('next').NextConfig} */
 module.exports = {
   experimental: {
@@ -77,19 +88,18 @@ module.exports = {
       // Lemmy keeps the page in the query string, but reading that in the page
       // would stop Next.js from caching it, so pass it on as part of the path
       beforeFiles: [
-        {
-          source: '/c/:name',
-          has: [
-            { type: 'query', key: 'view', value: 'collage' },
-            { type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' },
-          ],
-          destination: '/collage/:name/:cursor',
-        },
-        {
-          source: '/c/:name',
-          has: [{ type: 'query', key: 'view', value: 'collage' }],
-          destination: '/collage/:name',
-        },
+        ...isCollage.flatMap(({ has, missing }) => [
+          {
+            source: '/c/:name',
+            has: [
+              ...has,
+              { type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' },
+            ],
+            missing,
+            destination: '/collage/:name/:cursor',
+          },
+          { source: '/c/:name', has, missing, destination: '/collage/:name' },
+        ]),
         {
           source: '/c/:name',
           has: [{ type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' }],
@@ -121,6 +131,16 @@ module.exports = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      ...[
+        ['collage', 'view=collage; Max-Age=31536000'],
+        ['list', 'view=; Max-Age=0'],
+      ].map(([value, cookie]) => ({
+        source: COMMUNITY,
+        has: [{ type: 'query', key: 'view', value }],
+        headers: [
+          { key: 'Set-Cookie', value: `${cookie}; Path=/c/:name; SameSite=Lax` },
+        ],
+      })),
     ]
   },
 };

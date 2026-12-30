@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 import styles from "./Controls.module.css"
 import Icon from "@/components/Icon"
+import { withView } from "@/lib/view"
 
 type Props = {
   path: string
@@ -19,11 +20,8 @@ export default function GoToStory({ path, total, perPage }: Props) {
   const open = (form: FormData) => {
     const number = Number(form.get("number"))
     const page = Math.ceil(number / perPage)
-    startTransition(() =>
-      router.push(
-        `${path}${page > 1 ? `?pageCursor=${page}` : ""}#story-${number}`,
-      ),
-    )
+    const href = `${path}${page > 1 ? `?pageCursor=${page}` : ""}#story-${number}`
+    startTransition(() => router.push(withView(href, "list")))
   }
 
   return (

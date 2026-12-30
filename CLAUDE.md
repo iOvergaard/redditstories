@@ -37,17 +37,18 @@ structure and an open API. The name is from the Reddit days.
 
 ## How it works
 
-| Address               | File                               | Shows                                 |
-| --------------------- | ---------------------------------- | ------------------------------------- |
-| `/`                   | `app/page.tsx`                     | Search and shortcuts (`lib/links.ts`) |
-| `/c/name`             | `app/c/[...slugs]/page.tsx`        | A community, also `/c/name@server`    |
-| `/c/name?pageCursor=` | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
-| `/post/123`           | `app/post/[id]/page.tsx`           | One post                              |
-| `/comment/123`        | `app/comment/[id]/page.tsx`        | Opens the post it belongs to          |
-| `/search?q=`          | `app/search/page.tsx`              | Communities on all servers            |
-| `/saved`              | `app/saved/page.tsx`               | What is saved on this phone           |
-| `/r/name`             | `next.config.js`                   | Redirects to `/c/name`                |
-| `/pictrs/image/file`  | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
+| Address                | File                               | Shows                                 |
+| ---------------------- | ---------------------------------- | ------------------------------------- |
+| `/`                    | `app/page.tsx`                     | Search and shortcuts (`lib/links.ts`) |
+| `/c/name`              | `app/c/[...slugs]/page.tsx`        | A community, also `/c/name@server`    |
+| `/c/name?pageCursor=`  | `app/c/[...slugs]/page.tsx`        | The next page of a community          |
+| `/c/name?view=collage` | `app/collage/[...slugs]/page.tsx`  | The pictures of a community           |
+| `/post/123`            | `app/post/[id]/page.tsx`           | One post                              |
+| `/comment/123`         | `app/comment/[id]/page.tsx`        | Opens the post it belongs to          |
+| `/search?q=`           | `app/search/page.tsx`              | Communities on all servers            |
+| `/saved`               | `app/saved/page.tsx`               | What is saved on this phone           |
+| `/r/name`              | `next.config.js`                   | Redirects to `/c/name`                |
+| `/pictrs/image/file`   | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
 
 - `lib/lemmy.ts` is the only file that knows Lemmy's API. It turns the answers
   into the `Post` type that the components use.
@@ -87,11 +88,24 @@ structure and an open API. The name is from the Reddit days.
 - There is no account to restore a place from. `SendPlace` shares its address, which
   another device remembers after opening it. On iPhones that opens Safari and not
   the app on the Home Screen, so `GoToStory` opens a story by its number there.
+- Every community has the same row of icons (`Controls`), as a list and as a collage. An
+  icon has no text, so give it a label. `ViewLink` leads back to the line in an archive,
+  as looking at the pictures is not reading.
+- Every community has a collage, also those for reading, as some of their posts have
+  pictures. Lemmy ignores `?view=collage`, so the address also works there.
+  `lib/collage.ts` finds the pictures and their proportions on the server. From those,
+  the styles alone make rows that fill the width, so nothing moves while loading. It
+  calculates the same rows for a phone, to tell the browser which size of each picture
+  to download.
+- `PictureViewer` shows one picture of the collage at a time. The address names it
+  (`#photo-123`), so the back button closes it. It only exists while it is open, and
+  shows the small picture until the large one arrives. What the reader taps on plays
+  right away, but a swipe to a video or a GIF downloads nothing but a still.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
-  GIFs and images from other servers are not saved. Failed downloads are tried
-  three more times.
+  GIFs, the collage and images that the server does not load are not saved. Failed
+  downloads are tried three more times.
 
 ## Easy to break
 
@@ -117,7 +131,8 @@ structure and an open API. The name is from the Reddit days.
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".
 - **Images.** Anyone can post an image on Lemmy. The server only loads those that
-  `LEMMY_HOST` itself is hosting, so keep `next` and `sharp` up to date. The
+  `LEMMY_HOST` itself is hosting, and small versions from a few other large Lemmy
+  servers (`IMAGE_HOSTS` in `next.config.js`), so keep `next` and `sharp` up to date. The
   browser loads others after a tap, and all GIFs, as Next.js does not resize them.
 - **Images in text.** Lemmy has no galleries, so posts with several images have
   them in their text. `PostText` splits the text around them and shows them with
@@ -125,7 +140,11 @@ structure and an open API. The name is from the Reddit days.
   or anyone could make the phone load images from any server.
 - **Placeholders.** Make them from the small versions that Lemmy offers. Originals
   and even some thumbnails are many megabytes each, and Vercel stopped image
-  communities after ten seconds.
+  communities after ten seconds. They are kept for a day, or the servers would get the
+  same requests every five minutes.
+- **Stills.** Lemmy makes them of its own GIFs and videos (`?format=jpg`). A large GIF
+  can take longer than the page waits. The collage then shows a title, as it does for
+  pictures that the server does not load.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.

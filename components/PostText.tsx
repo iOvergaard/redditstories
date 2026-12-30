@@ -149,6 +149,27 @@ function renderBlocks(tokens: Token[], post: Post) {
   return blocks
 }
 
+/** Finds the images that the text shows, except those behind a spoiler */
+export function findImages(post: Post) {
+  const find = (tokens: Token[]): Token[] =>
+    tokens.flatMap(token =>
+      token.type === "image"
+        ? token
+        : ["paragraph", "blockquote"].includes(token.type)
+          ? find((token as Tokens.Generic).tokens ?? [])
+          : [],
+    )
+  // Most posts have none
+  return post.text?.includes("![")
+    ? find(marked.lexer(limitEmphasis(post.text)))
+        .filter(({ href }: Tokens.Generic) => href !== post.url)
+        .flatMap(({ href, text }: Tokens.Generic) => {
+          const media = getMedia(href)
+          return media ? { ...media, alt: text as string } : []
+        })
+    : []
+}
+
 export default function PostText({ post }: Props) {
   let blocks: React.ReactNode[] = []
   try {

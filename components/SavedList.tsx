@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import styles from "./SavedList.module.css"
+import Icon from "@/components/Icon"
 import { getSaved, removeSaved, type SavedCommunity } from "@/lib/saved"
 
 export default function SavedList() {
@@ -28,7 +29,8 @@ export default function SavedList() {
       )}
       {!saved.length && (
         <p>
-          Nothing is saved yet. Open a community and choose “Save for offline”.
+          Nothing is saved yet. Open a community and tap on <Icon name="save" />{" "}
+          below its name.
         </p>
       )}
       {/* Only Safari on iPhones has this, and it is false in a browser tab */}

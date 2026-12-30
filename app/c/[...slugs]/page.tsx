@@ -2,12 +2,12 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
-import GoToStory from "@/components/GoToStory"
+import Controls from "@/components/Controls"
 import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import ReadingPlace from "@/components/ReadingPlace"
-import SaveButton from "@/components/SaveButton"
 import { getCommunity, isArchive } from "@/lib/lemmy"
+import { getName } from "@/lib/params"
 
 type Props = {
   params: Promise<{ slugs: string[] }>
@@ -21,15 +21,6 @@ export const maxDuration = 30
 // Build no pages up front, but cache each one after its first visit
 export function generateStaticParams() {
   return []
-}
-
-function getName(slug: string) {
-  try {
-    return decodeURIComponent(slug)
-  } catch {
-    // Like /c/%25
-    notFound()
-  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -72,9 +63,8 @@ export default async function Page({ params }: Props) {
           total={data.numbered?.total}
         />
       )}
-      {data.numbered && <GoToStory path={path} {...data.numbered} />}
-      {(isRemembered || (!cursor && data.posts.length > 0)) && (
-        <SaveButton path={path} />
+      {data.posts.length > 0 && (
+        <Controls path={path} cursor={cursor} numbered={data.numbered} />
       )}
       {data.posts.length ? (
         data.posts.map((post, index) => (

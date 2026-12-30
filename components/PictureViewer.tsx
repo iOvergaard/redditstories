@@ -11,6 +11,7 @@ import {
   type Dispatch,
 } from "react"
 import styles from "./PictureViewer.module.css"
+import LinkPending from "@/components/LinkPending"
 import type { Picture } from "@/lib/collage"
 
 type Props = {
@@ -32,7 +33,8 @@ type MediaProps = {
 }
 
 function Media({ picture, isPlaying, onPlay }: MediaProps) {
-  const { image, file, kind, videoPage, ratio } = picture
+  const { image, large, file, kind, videoPage, ratio } = picture
+  const [hasFailed, setHasFailed] = useState(false)
   const alt = picture.alt || picture.title
   const size = { width: 756, height: Math.round(756 / ratio) }
 
@@ -60,9 +62,11 @@ function Media({ picture, isPlaying, onPlay }: MediaProps) {
       ) : (
         image && (
           <Image
-            src={image}
+            src={(!hasFailed && large) || image}
             alt={alt}
             {...size}
+            // Such as when the server with the original is gone
+            onError={() => setHasFailed(true)}
             sizes="(max-width: 800px) and (min-resolution: 2.5dppx) 67vw, 100vw"
           />
         )
@@ -112,11 +116,17 @@ export default function PictureViewer({
         media.style.backgroundImage = `url("${tile.currentSrc}")`
       }
     }
-    document.getElementById(`photo-${id}`)?.scrollIntoView()
+    const slide = document.getElementById(`photo-${id}`)
+    slide?.scrollIntoView()
+    // So that the keys work on the picture and not on the first one
+    slide?.focus({ preventScroll: true })
   })
 
   const show = useEffectEvent((slide: HTMLElement) => {
     const shown = slide.dataset.id
+    if (!slide.contains(document.activeElement)) {
+      slide.focus({ preventScroll: true })
+    }
     // So that it is there after the next swipe
     slide.nextElementSibling
       ?.querySelector("img")
@@ -149,6 +159,9 @@ export default function PictureViewer({
     return () => observer.disconnect()
   }, [])
 
+  const go = (direction: number) =>
+    slidesRef.current!.scrollBy({ left: direction * innerWidth })
+
   return (
     <dialog
       ref={dialogRef}
@@ -158,28 +171,55 @@ export default function PictureViewer({
         event.preventDefault()
         onClose()
       }}
-      onKeyDown={({ key }) => {
-        const direction = { ArrowLeft: -1, ArrowRight: 1 }[key]
+      onKeyDown={event => {
+        const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
         if (direction) {
-          slidesRef.current!.scrollBy({ left: direction * innerWidth })
+          // The browser would scroll as well
+          event.preventDefault()
+          go(direction)
         }
       }}
     >
       <button className={styles.close} aria-label="Close" onClick={onClose}>
         ✕
       </button>
+      {/* Only for a mouse, as that cannot swipe */}
+      {pictures[0].id !== id && (
+        <button
+          className={`${styles.step} ${styles.previous}`}
+          aria-label="Previous picture"
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => go(-1)}
+        >
+          ‹
+        </button>
+      )}
+      {(next || pictures.at(-1)?.id !== id) && (
+        <button
+          className={styles.step}
+          aria-label="Next picture"
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => go(1)}
+        >
+          ›
+        </button>
+      )}
       <div ref={slidesRef} className={styles.slides}>
         {pictures.map(picture => (
           <figure
             key={picture.id}
             id={`photo-${picture.id}`}
             data-id={picture.id}
+            tabIndex={-1}
             className={styles.slide}
             style={{ "--ratio": picture.ratio } as CSSProperties}
             // Next to the picture
             onClick={event => event.target === event.currentTarget && onClose()}
           >
-            <div id={`media-${picture.id}`} className={styles.media}>
+            <div
+              id={`media-${picture.id}`}
+              className={`${styles.media} ${picture.ratio < 0.45 ? styles.long : ""}`}
+            >
               <Media
                 picture={picture}
                 isPlaying={playing === picture.id}
@@ -190,6 +230,7 @@ export default function PictureViewer({
               {picture.href.startsWith("/") ? (
                 <Link href={picture.href} prefetch={false}>
                   {picture.title}
+                  <LinkPending />
                 </Link>
               ) : (
                 <a
@@ -216,7 +257,7 @@ export default function PictureViewer({
           </figure>
         ))}
         {next && (
-          <p className={styles.slide}>
+          <p tabIndex={-1} className={styles.slide}>
             <Link href={next} prefetch={false}>
               Next page →
             </Link>

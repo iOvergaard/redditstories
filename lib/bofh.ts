@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache"
+import { keep } from "@/lib/keep"
 import type { Community, Post } from "@/lib/lemmy"
 
 /**
@@ -45,11 +45,9 @@ async function requestEpisode(year: number, episode: number): Promise<Post> {
   }
 }
 
-// They do not change, so do not bother that server more than once a month. This
-// caches the story and not the answer, which can also be a page with an error.
-const getEpisode = unstable_cache(requestEpisode, ["bofh"], {
-  revalidate: 30 * 24 * 3600,
-})
+// They never change, so ask that small server for each one only once. This keeps the
+// story and not the answer, which can also be a page with an error.
+const getEpisode = keep("bofh", false, requestEpisode)
 
 async function requestEarlyStory(file: string): Promise<Omit<Post, "id">> {
   const url = `${fanSite}/bofh/${file}.html`
@@ -76,9 +74,7 @@ async function requestEarlyStory(file: string): Promise<Omit<Post, "id">> {
   }
 }
 
-const getEarlyStory = unstable_cache(requestEarlyStory, ["bofh-early"], {
-  revalidate: 30 * 24 * 3600,
-})
+const getEarlyStory = keep("bofh-early", false, requestEarlyStory)
 
 type Story = {
   /** Shown instead of a date, which is not known */

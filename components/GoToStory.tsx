@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
-import styles from "./GoToStory.module.css"
+import styles from "./Controls.module.css"
+import Icon from "@/components/Icon"
 
 type Props = {
   path: string
@@ -27,12 +28,24 @@ export default function GoToStory({ path, total, perPage }: Props) {
 
   return (
     <form className={styles.form} action={open}>
-      <label>
-        Go to story{" "}
-        <input type="number" name="number" min={1} max={total} required /> of{" "}
-        {total.toLocaleString("en")}
-      </label>{" "}
-      <button disabled={isLoading}>{isLoading ? "Loading…" : "Go"}</button>
+      <input
+        type="number"
+        name="number"
+        min={1}
+        max={total}
+        required
+        placeholder="Story"
+        aria-label="Go to story"
+      />
+      of {total.toLocaleString("en")}
+      <button
+        disabled={isLoading}
+        className={styles.control}
+        aria-label="Go"
+        title="Go"
+      >
+        {isLoading ? "…" : <Icon name="go" />}
+      </button>
     </form>
   )
 }

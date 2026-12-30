@@ -3,12 +3,18 @@ import {
   bofh,
   expect,
   expectScroll,
+  getAddress,
   getNextPageLink,
+  getPlace,
   getScroll,
+  getTop,
   nosleep,
   open,
+  read,
+  techSupport,
   test,
   tifu,
+  waitForTwoLooks,
 } from "./helpers"
 
 const pictures = "/c/pics?view=collage"
@@ -51,14 +57,73 @@ test("a community with pictures links to its collage and back", async ({
   await expect(page).toHaveURL(`/c/pics?pageCursor=${cursor}`)
 })
 
-for (const path of [nosleep, tifu, bofh, "/c/technology"]) {
-  test(`${path} is for reading, so it has no link to a collage`, async ({
+for (const { path, hasNumbers } of [
+  { path: "/c/pics", hasNumbers: false },
+  { path: tifu, hasNumbers: false },
+  { path: nosleep, hasNumbers: false },
+  { path: techSupport, hasNumbers: true },
+  { path: bofh, hasNumbers: true },
+]) {
+  test(`the controls of ${path} are the same in both views`, async ({
     page,
   }) => {
-    await open(page, path)
-    await expect(page.getByText("Show as a collage")).toHaveCount(0)
+    // The narrowest phone, where they still fit next to each other
+    await page.setViewportSize({ width: 320, height: 568 })
+    const save = page.getByRole("button", { name: "Save for offline" })
+    const goToStory = page.getByLabel("Go to story")
+
+    for (const other of ["collage", "list"]) {
+      const link = page.getByRole("link", { name: `Show as a ${other}` })
+      if (other === "collage") {
+        await open(page, path)
+      }
+      const { y } = (await link.boundingBox())!
+      expect((await save.boundingBox())!.y).toBe(y)
+      await expect(goToStory).toHaveCount(hasNumbers ? 1 : 0)
+      if (hasNumbers) {
+        const go = page.getByRole("button", { name: "Go", exact: true })
+        expect((await go.boundingBox())!.y).toBe(y)
+      }
+      await link.click()
+      await expect(page).toHaveURL(
+        other === "collage" ? `${path}?view=collage` : path,
+      )
+    }
   })
 }
+
+test.describe("looking at the pictures of an archive", () => {
+  test("does not lose the line", async ({ page }) => {
+    await open(page, getAddress(28))
+    await read(page, 33, 340)
+    const top = await getTop(page, 33)
+    const place = await getPlace(page)
+
+    await page.getByRole("link", { name: "Show as a collage" }).click()
+    await expect(page).toHaveURL(`${techSupport}?view=collage&pageCursor=2`)
+    await page.getByRole("link", { name: "Show as a list" }).click()
+    await expect(page).toHaveURL(getAddress(33))
+    await waitForTwoLooks(page)
+    expect(Math.abs((await getTop(page, 33)) - top)).toBeLessThan(30)
+    expect(await getPlace(page)).toEqual(place)
+  })
+
+  test("is not reading, so the next page does not move the place", async ({
+    page,
+  }) => {
+    await open(page, techSupport)
+    await read(page, 10, 200)
+    const place = await getPlace(page)
+
+    await page.getByRole("link", { name: "Show as a collage" }).click()
+    await getNextPageLink(page).click()
+    await expect(page).toHaveURL(`${techSupport}?view=collage&pageCursor=2`)
+    await page.getByRole("link", { name: "Show as a list" }).click()
+    await expect(page).toHaveURL(`${techSupport}?pageCursor=2#top`)
+    await waitForTwoLooks(page)
+    expect(await getPlace(page)).toEqual(place)
+  })
+})
 
 test("each row fills the width, with pictures that are equally high", async ({
   page,

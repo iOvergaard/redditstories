@@ -31,16 +31,6 @@ const host = `https://${process.env.LEMMY_HOST}`
 // Some posts have dozens, and each one needs a request to Lemmy
 const maxPerPost = 10
 
-/** Most communities are for reading, so only offer this where it makes sense */
-export function hasPictures(posts: Post[]) {
-  const pictures = posts.filter(
-    // Articles have an image as well
-    ({ image, still, originalImage, video, videoPage }) =>
-      (image || still) && (originalImage || video || videoPage),
-  )
-  return pictures.length > 3 && pictures.length >= posts.length / 2
-}
-
 type Media = Image & Pick<Post, "video" | "videoPage">
 
 async function describe(

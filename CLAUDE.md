@@ -88,8 +88,11 @@ structure and an open API. The name is from the Reddit days.
 - There is no account to restore a place from. `SendPlace` shares its address, which
   another device remembers after opening it. On iPhones that opens Safari and not
   the app on the Home Screen, so `GoToStory` opens a story by its number there.
-- Communities where at least half of the posts have pictures link to a collage. Lemmy
-  ignores `?view=collage`, so the address also works there. `lib/collage.ts` finds the
+- Every community has the same row of icons (`Controls`), as a list and as a collage. An
+  icon has no text, so give it a label. `ViewLink` leads back to the line in an archive,
+  as looking at the pictures is not reading.
+- Every community has a collage, also those for reading, as some of their posts have
+  pictures. Lemmy ignores `?view=collage`, so the address also works there. `lib/collage.ts` finds the
   pictures and their proportions on the server. From those, the styles alone make rows
   that fill the width, so nothing moves while loading. It calculates the same rows for
   a phone, to tell the browser which size of each picture to download.

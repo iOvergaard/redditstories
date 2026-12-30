@@ -2,12 +2,10 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
-import GoToStory from "@/components/GoToStory"
+import Controls from "@/components/Controls"
 import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import ReadingPlace from "@/components/ReadingPlace"
-import SaveButton from "@/components/SaveButton"
-import { hasPictures } from "@/lib/collage"
 import { getCommunity, isArchive } from "@/lib/lemmy"
 import { getName } from "@/lib/params"
 
@@ -65,19 +63,8 @@ export default async function Page({ params }: Props) {
           total={data.numbered?.total}
         />
       )}
-      {hasPictures(data.posts) && (
-        <p className={styles.view}>
-          <Link
-            href={`${path}?view=collage${cursor ? `&pageCursor=${cursor}` : ""}`}
-            prefetch={false}
-          >
-            Show as a collage
-          </Link>
-        </p>
-      )}
-      {data.numbered && <GoToStory path={path} {...data.numbered} />}
-      {(isRemembered || (!cursor && data.posts.length > 0)) && (
-        <SaveButton path={path} />
+      {data.posts.length > 0 && (
+        <Controls path={path} cursor={cursor} numbered={data.numbered} />
       )}
       {data.posts.length ? (
         data.posts.map((post, index) => (

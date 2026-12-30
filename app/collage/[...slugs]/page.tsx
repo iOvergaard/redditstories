@@ -3,9 +3,10 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "../../c/[...slugs]/Community.module.css"
 import Collage from "@/components/Collage"
+import Controls from "@/components/Controls"
 import NextPageLink from "@/components/NextPageLink"
 import { getPictures } from "@/lib/collage"
-import { getCommunity } from "@/lib/lemmy"
+import { getCommunity, isArchive } from "@/lib/lemmy"
 import { getName } from "@/lib/params"
 
 type Props = {
@@ -54,29 +55,29 @@ export default async function Page({ params }: Props) {
       <Link href="/">
         <h1 className={styles.title}>{community}</h1>
       </Link>
-      <p className={styles.view}>
-        <Link
-          href={cursor ? `${path}?pageCursor=${cursor}` : path}
-          prefetch={false}
-        >
-          Show as a list
-        </Link>
-      </p>
+      {data.posts.length > 0 && (
+        <Controls
+          path={path}
+          cursor={cursor}
+          numbered={data.numbered}
+          isCollage
+        />
+      )}
       {pictures.length ? (
         <Collage pictures={pictures} next={next} />
       ) : (
         <p>This page has no pictures</p>
       )}
       <footer className={styles.footer}>
-        <Link href={`${path}?view=collage`} prefetch={false}>
-          Refresh 🔃
-        </Link>
-        {!!next && (
-          <>
-            &nbsp;|&nbsp;
-            <NextPageLink href={next} />
-          </>
+        {/* Archives get nothing new */}
+        {!isArchive(community) && (
+          <Link href={`${path}?view=collage`} prefetch={false}>
+            Refresh 🔃
+          </Link>
         )}
+        {!isArchive(community) && !!next && <>&nbsp;|&nbsp;</>}
+        {!!next && <NextPageLink href={next} />}
+        {isArchive(community) && !next && <p>The end</p>}
       </footer>
     </article>
   )

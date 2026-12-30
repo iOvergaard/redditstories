@@ -71,7 +71,7 @@ structure and an open API. The name is from the Reddit days.
   `next.config.js`.
 - Pages are cached. After five minutes the next visit still gets the old page, however old
   it is, and only makes the server get a new one. So the home page asks for the communities
-  on the screen (`usePrepare`), and a tap a moment later shows what is new.
+  on the screen (`usePrepare`), and a tap five seconds later shows what is new.
 - The Bastard Operator From Hell (`lib/bofh.ts`) comes from the site of its author,
   whose old FAQ asks to show his name, his copyright and who owns the electronic
   rights, and to leave the text unchanged. Keep that credit on every page.
@@ -130,6 +130,9 @@ structure and an open API. The name is from the Reddit days.
   `public/sw.js` shows them when the connection fails or takes more than five seconds.
   Videos, GIFs, the collage and images that the server does not load are not saved. Failed
   downloads are tried three more times. Offline, the collage shows the saved list.
+- The saved copy also shows when the server fails, or when the connection is lost halfway
+  through a page (`reloadWhenCut`). A page that is not saved keeps its address and opens
+  when the connection is back (`MissingPage`).
 
 ## Easy to break
 

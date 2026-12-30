@@ -22,7 +22,11 @@ export type SavedCommunity = {
   savedAt: number
 }
 
-class NotFound extends Error {}
+const isFull = (error: unknown) =>
+  error instanceof Error && error.name === "QuotaExceededError"
+
+class Refused extends Error {}
+class NotFound extends Refused {}
 
 export async function getSaved(): Promise<SavedCommunity[]> {
   const names = (await caches.keys()).filter(name => name.startsWith(prefix))
@@ -73,7 +77,7 @@ async function download(url: string, attempt = 0) {
       signal: AbortSignal.timeout(60_000),
     })
     if (!response.ok) {
-      const Failure = response.status === 404 ? NotFound : Error
+      const Failure = response.status === 404 ? NotFound : Refused
       throw new Failure(
         `Request for ${url} failed with status ${response.status}`,
       )
@@ -120,6 +124,19 @@ export function useSaveStatus(path: string) {
   )
 }
 
+/** Describes what is being saved now */
+export function useSaving() {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      [...statuses]
+        .filter(([, { isSaving }]) => isSaving)
+        .map(([path, { text }]) => `${path.replace("/c/", "")}: ${text}`)
+        .join(", "),
+    () => "",
+  )
+}
+
 /** The reader has seen how it ended */
 export function clearStatus(path: string) {
   if (!statuses.get(path)?.isSaving) {
@@ -130,14 +147,30 @@ export function clearStatus(path: string) {
 export async function saveCommunity(path: string) {
   setStatus(path, { text: "Saving…", isSaving: true })
   try {
-    await downloadCommunity(path)
-    setStatus(path, { text: "Saved for offline" })
+    const missing = await downloadCommunity(path)
+    const pictures = missing === 1 ? "one picture" : `${missing} pictures`
+    setStatus(path, {
+      text: missing
+        ? `Saved without ${pictures}, as the connection was lost`
+        : "Saved for offline",
+    })
   } catch (error) {
     console.error("Could not save", path, error)
-    setStatus(path, { text: "Could not be saved", hasFailed: true })
+    const reason = isFull(error)
+      ? "There is no room to save it"
+      : error instanceof Refused
+        ? "Could not be saved"
+        : "The connection was lost"
+    const saved = await getSaved().catch(() => [])
+    const hasOlder = saved.some(community => community.path === path)
+    setStatus(path, {
+      text: hasOlder ? `${reason}. The older copy is still there.` : reason,
+      hasFailed: true,
+    })
   }
 }
 
+/** Returns how many pictures are missing that could be there another time */
 async function downloadCommunity(path: string) {
   await navigator.serviceWorker.register("/sw.js")
   // Ask the browser not to remove this when it needs space
@@ -149,6 +182,7 @@ async function downloadCommunity(path: string) {
   const start = getPlace(path)?.href.split("#")[0] ?? path
   let stories = 0
   let bytes = 0
+  let missing = 0
 
   async function save(url: string, key = url) {
     const { response, size } = await download(url)
@@ -191,7 +225,7 @@ async function downloadCommunity(path: string) {
       // stories are still worth reading when an image is missing.
       const images = [...html.querySelectorAll('img[src^="/_next/image"]')]
       while (images.length) {
-        await Promise.allSettled(
+        const results = await Promise.allSettled(
           images.splice(0, 8).map(image => {
             const url = new URL(image.getAttribute("src")!, location.origin)
             const original = url.searchParams.get("url")!
@@ -199,6 +233,15 @@ async function downloadCommunity(path: string) {
             return save(`${key}&w=828&q=75`, key)
           }),
         )
+        for (const result of results) {
+          if (result.status === "rejected") {
+            if (isFull(result.reason)) {
+              throw result.reason
+            }
+            // The others are gone, or the server can not read them
+            missing += result.reason instanceof Refused ? 0 : 1
+          }
+        }
       }
 
       next = html
@@ -215,6 +258,7 @@ async function downloadCommunity(path: string) {
     const info: SavedCommunity = { path, start, stories, bytes, savedAt }
     await cache.put(infoKey, Response.json(info))
     await removeSaved(path, name)
+    return missing
   } catch (error) {
     await caches.delete(name)
     throw error

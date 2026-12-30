@@ -20,7 +20,7 @@ import {
 test.slow()
 
 // The browser reports every request without a connection
-test.use({ expectedErrors: /^Failed to load resource/ })
+test.use({ expectedErrors: /^(Failed to load resource|Could not save)/ })
 
 async function save(page: Page) {
   await page.getByRole("button", { name: "Save for offline" }).click()
@@ -77,6 +77,12 @@ test("the next page of a saved archive opens after losing the connection", async
   // Others do not open, so the connection was really gone
   await page.goto(tifu)
   await expect(page.getByText("That page is not saved")).toBeVisible()
+
+  // It opens by itself later, which needs its address
+  await expect(page).toHaveURL(tifu)
+  await context.setOffline(false)
+  await expect(getStories(page).first()).toBeVisible()
+  await expect(page).toHaveURL(tifu)
 })
 
 test("the collage of a saved community shows the saved list", async ({
@@ -138,5 +144,41 @@ test("saving goes on while the reader opens the next page", async ({
   await expect(status).toHaveText("Saved for offline", { timeout: 60_000 })
   await expect(page.getByRole("button", { name: "Update" })).toBeEnabled()
   await page.goto("/saved")
+  await expect(page.getByRole("listitem")).toHaveCount(1)
+})
+
+test("the saved stories show what is being saved", async ({ page }) => {
+  await open(page, techSupport)
+  await page.route(
+    url => url.pathname === techSupport && !url.searchParams.has("_rsc"),
+    async route => {
+      await new Promise(resolve => setTimeout(resolve, 4000))
+      await route.continue()
+    },
+  )
+  await page.getByRole("button", { name: "Save for offline" }).click()
+  await page.getByRole("heading", { level: 1 }).click()
+  await page.getByRole("link", { name: "Saved stories" }).click()
+  await expect(page.getByText(/tech.*: Saving page/)).toBeVisible()
+  await expect(page.getByText("Nothing is saved yet")).toHaveCount(0)
+  await expect(page.getByRole("listitem")).toHaveCount(1, { timeout: 60_000 })
+})
+
+test("a failed update keeps the older copy and says so", async ({
+  page,
+  context,
+}) => {
+  await open(page, techSupport)
+  await save(page)
+  await context.setOffline(true)
+  await page.getByRole("button", { name: "Update" }).click()
+  await expect(
+    page.getByText("The connection was lost. The older copy is still there."),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled()
+
+  await page.goto("/saved")
+  page.on("dialog", dialog => dialog.dismiss())
+  await page.getByRole("button", { name: "Remove" }).click()
   await expect(page.getByRole("listitem")).toHaveCount(1)
 })

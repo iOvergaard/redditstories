@@ -18,7 +18,6 @@ function findSaved(url) {
   const key = new URL(url)
   // Next.js adds this when it navigates without loading a new page
   key.searchParams.delete("_rsc")
-  key.searchParams.delete("missing")
   // The collage is not saved, but the stories on the same page are
   key.searchParams.delete("view")
   if (key.pathname === "/_next/image") {
@@ -27,6 +26,26 @@ function findSaved(url) {
     key.searchParams.delete("q")
   }
   return caches.match(key, { ignoreVary: true })
+}
+
+/** Without this, a page stops in the middle of a word when the connection is lost */
+function reloadWhenCut(response) {
+  const reader = response.body.getReader()
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        return done ? controller.close() : controller.enqueue(value)
+      } catch {
+        // Wherever it stopped, this ends the tag, title, styles or script first
+        const end = `"'></title></style></script><script>location.reload()</script>`
+        controller.enqueue(new TextEncoder().encode(end))
+        controller.close()
+      }
+    },
+    cancel: reason => reader.cancel(reason),
+  })
+  return new Response(body, response)
 }
 
 async function answer(request) {
@@ -56,7 +75,14 @@ async function answer(request) {
         new Error("The connection is too slow"),
       ),
     )
-    return await Promise.race([fetch(request), timeout])
+    const response = await Promise.race([fetch(request), timeout])
+    if (!saved || !response.body) {
+      return response
+    }
+    if (response.status >= 500) {
+      throw new Error("The server fails")
+    }
+    return request.mode === "navigate" ? reloadWhenCut(response) : response
   } catch (error) {
     // Next.js loads the page in the normal way when it gets HTML here
     if (saved) {
@@ -65,11 +91,13 @@ async function answer(request) {
     }
 
     failedAt = Date.now()
-    if (!(await caches.match("/saved", { ignoreVary: true }))) {
+    // It keeps the address, so that the page can still open later, see SavedList
+    const list = await caches.match("/saved", { ignoreVary: true })
+    if (!list) {
       throw error
     }
     return request.mode === "navigate"
-      ? Response.redirect("/saved?missing")
+      ? list
       : new Response("", { headers: { "Content-Type": "text/html" } })
   }
 }

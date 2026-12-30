@@ -45,8 +45,6 @@ export type Image = {
   thumbnail?: string
   /** For the browser to get when the server can not, mostly large GIFs */
   originalImage?: string
-  /** A picture that Lemmy makes of a GIF or a video, to show before it plays */
-  still?: string
   /** What our server can show when Lemmy has nothing, with the best one first */
   copies?: Copy[]
   /** What the image shows, for people who cannot see it */
@@ -140,15 +138,6 @@ function isHttps(url?: string) {
 }
 
 /**
- * Not all videos have a thumbnail, but Lemmy can make a picture of its own. For a
- * GIF it has all the images in one file, of which others only show the first.
- */
-function getStill(file?: string) {
-  const hosted = isHosted(file) ? file : findFile(file)
-  return hosted && `${hosted}?format=jpg&thumbnail=512`
-}
-
-/**
  * Next.js does not resize GIFs and one can be many megabytes, so the browser gets
  * those after a tap. The copy on the Lemmy server often outlives the original.
  */
@@ -158,7 +147,7 @@ function describeImage(
   thumbnail?: string,
 ): Image {
   if (hosted?.endsWith(".gif")) {
-    return { originalImage: hosted, still: getStill(hosted) }
+    return { originalImage: hosted }
   }
 
   const file = findFile(hosted)
@@ -228,7 +217,6 @@ export function getMedia(
   if (isVideoFile(url.href)) {
     return {
       video: getVideoSource(url.href),
-      still: getStill(url.href),
       copies: canCopy ? getCopies(post.id, findStills(address)) : [],
     }
   }
@@ -248,7 +236,7 @@ const videoSites =
   /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|streamable\.com|redgifs\.com)$/
 
 /** Finds the file of a video, or else the page to watch it on */
-function describeVideo(post: any): Pick<Post, "video" | "videoPage" | "still"> {
+function describeVideo(post: any): Pick<Post, "video" | "videoPage"> {
   const type = post.url_content_type ?? ""
   const url = fixAddress(post.url)
   const isVideo = type.startsWith("video/") || (!type && isVideoFile(url))
@@ -258,8 +246,7 @@ function describeVideo(post: any): Pick<Post, "video" | "videoPage" | "still"> {
     : undefined
   const file = isVideo ? url : embed
   if (isHttps(file)) {
-    const still = getStill(file)
-    return { video: getVideoSource(file), ...(still && { still }) }
+    return { video: getVideoSource(file) }
   }
 
   const page = URL.parse(post.url)
@@ -316,6 +303,13 @@ function toPost({ post, creator, counts }: any, server = host): Post {
 
   const picture = isImage ? post.url : undefined
   const original = isHttps(picture) ? picture : undefined
+  const image = describeImage(
+    isHosted(picture)
+      ? picture
+      : (thumbnail ?? findFile(picture) ?? findFile(post.thumbnail_url)),
+    original,
+    thumbnail,
+  )
   const video = describeVideo(post)
   const stills =
     video.video || video.videoPage
@@ -335,16 +329,16 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     url: post.url ?? commentsUrl,
     commentsUrl,
     comments: counts.comments,
-    ...describeImage(
-      isHosted(picture)
-        ? picture
-        : (thumbnail ?? findFile(picture) ?? findFile(post.thumbnail_url)),
-      original,
-      thumbnail,
-    ),
+    ...image,
     // Other servers have other numbers for the same post
     copies:
-      server === host ? getCopies(post.id, original ? [original] : stills) : [],
+      server === host
+        ? getCopies(
+            post.id,
+            // Of a GIF, Lemmy can have one that outlives the original
+            original ? [original, image.originalImage ?? original] : stills,
+          )
+        : [],
     alt: post.alt_text,
     ...video,
     ...describeArchive(post, creator),

@@ -8,6 +8,9 @@ import { keep } from "@/lib/keep"
 
 const maxBytes = 20_000_000
 
+// A GIF starts with its first image, and the others can be many megabytes
+const maxGifBytes = 2_000_000
+
 // Next.js makes it smaller for each phone
 const maxWidth = 1080
 
@@ -37,7 +40,7 @@ async function isPublic({ protocol, port, hostname }: URL) {
   return addresses.every(({ address }) => !privateAddresses.check(address))
 }
 
-/** Reads a file, but stops when it turns out to be too large */
+/** Reads a file, or only the start of a GIF, and stops when it is too large */
 async function read(response: Response) {
   const parts: Uint8Array[] = []
   let size = 0
@@ -47,6 +50,9 @@ async function read(response: Response) {
       throw new Error("The image is too large")
     }
     parts.push(part)
+    if (size > maxGifBytes && Buffer.concat(parts, 4).toString() === "GIF8") {
+      break
+    }
   }
   return Buffer.concat(parts)
 }
@@ -83,7 +89,8 @@ export const makeCopy = keep("copy", 30, async (address: string) => {
     throw new Error("The file is not an image")
   }
 
-  const copy = await sharp(file, { limitInputPixels: 60_000_000 })
+  const options = { limitInputPixels: 60_000_000, failOn: "none" } as const
+  const copy = await sharp(file, options)
     .autoOrient()
     // Long comics have to stay readable, so mostly limit the width
     .resize(maxWidth, 8000, { fit: "inside", withoutEnlargement: true })

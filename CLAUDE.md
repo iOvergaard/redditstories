@@ -158,9 +158,10 @@ structure and an open API. The name is from the Reddit days.
   and even some thumbnails are many megabytes each, and Vercel stopped image
   communities after ten seconds. They are kept for a day, or the servers would get the
   same requests every five minutes.
-- **Stills.** Lemmy makes them of its own GIFs and videos (`?format=jpg`). A large GIF
-  can take longer than the page waits. The collage then shows a title, as it does for
-  pictures that the server does not load.
+- **Stills.** Do not let Lemmy make them of a GIF (`?format=jpg`), as a large one takes it
+  many seconds. `lib/copy.ts` only gets the first two megabytes, which start with the
+  first image. The collage shows a title when all of it fails, such as for a GIF that is
+  gone.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.

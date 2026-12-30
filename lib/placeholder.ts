@@ -42,14 +42,13 @@ const getPlaceholderOfCopy = keep(
  * Finds a version of an image that the server can resize, and its preview. One of
  * Lemmy is best, as that is already small, but it does not have all of them.
  */
-export async function loadImage({ image, thumbnail, still, copies }: Image) {
-  const src = image ?? still
-  if (src) {
+export async function loadImage({ image, thumbnail, copies }: Image) {
+  if (image) {
     try {
       // The thumbnail has the same proportions and is usually much smaller
-      return { src, ...(await getPlaceholder(thumbnail ?? src)) }
+      return { src: image, ...(await getPlaceholder(thumbnail ?? image)) }
     } catch (error) {
-      console.error("Could not load image", src, error)
+      console.error("Could not load image", image, error)
     }
   }
   for (const { path, original } of copies ?? []) {

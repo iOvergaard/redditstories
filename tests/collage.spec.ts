@@ -116,6 +116,7 @@ test.describe("looking at the pictures of an archive", () => {
     const place = await getPlace(page)
 
     await page.getByRole("link", { name: "Show as a collage" }).click()
+    await expect(page).toHaveURL(`${techSupport}?view=collage`)
     await getNextPageLink(page).click()
     await expect(page).toHaveURL(`${techSupport}?view=collage&pageCursor=2`)
     await page.getByRole("link", { name: "Show as a list" }).click()

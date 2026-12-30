@@ -92,10 +92,11 @@ structure and an open API. The name is from the Reddit days.
   icon has no text, so give it a label. `ViewLink` leads back to the line in an archive,
   as looking at the pictures is not reading.
 - Every community has a collage, also those for reading, as some of their posts have
-  pictures. Lemmy ignores `?view=collage`, so the address also works there. `lib/collage.ts` finds the
-  pictures and their proportions on the server. From those, the styles alone make rows
-  that fill the width, so nothing moves while loading. It calculates the same rows for
-  a phone, to tell the browser which size of each picture to download.
+  pictures. Lemmy ignores `?view=collage`, so the address also works there.
+  `lib/collage.ts` finds the pictures and their proportions on the server. From those,
+  the styles alone make rows that fill the width, so nothing moves while loading. It
+  calculates the same rows for a phone, to tell the browser which size of each picture
+  to download.
 - `PictureViewer` shows one picture of the collage at a time. The address names it
   (`#photo-123`), so the back button closes it. It only exists while it is open, and
   shows the small picture until the large one arrives. What the reader taps on plays

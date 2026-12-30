@@ -1,4 +1,7 @@
+import type { Page } from "@playwright/test"
 import {
+  goToStory,
+  goToNextPage,
   continueFromHome,
   expect,
   expectScroll,
@@ -201,5 +204,59 @@ test.describe("starting again", () => {
 
     await read(page, 3)
     await expect(getContinueLink(page)).toHaveCount(0)
+  })
+})
+
+test.describe("a mistake can be undone", () => {
+  async function expectWayBack(page: Page, number: number, to: number) {
+    await open(page, "/")
+    const shortcut = getShortcut(page, techSupport)
+    await expect(shortcut).toContainText(`Continues at story ${number} of`)
+    await shortcut.getByRole("link", { name: `Back to story ${to}` }).click()
+    await expect(page).toHaveURL(getAddress(to))
+    await waitForTwoLooks(page)
+    expect(await getRemembered(page)).toBe(to)
+    expect((await getPlace(page))?.skipped).toBeUndefined()
+  }
+
+  test("after starting again", async ({ page }) => {
+    await open(page, getAddress(304))
+    await read(page, 305, 200)
+    const top = await getTop(page, 305)
+    await open(page, `${techSupport}#top`)
+    await read(page, 3)
+    await read(page, 5)
+    await expectWayBack(page, 5, 305)
+    // Also at the same line
+    expect(Math.abs((await getTop(page, 305)) - top)).toBeLessThan(30)
+  })
+
+  test("after entering a wrong number", async ({ page }) => {
+    await open(page, techSupport)
+    await read(page, 12)
+    await goToStory(page, 112)
+    await expect.poll(() => getRemembered(page)).toBe(112)
+    await read(page, 113)
+    await expectWayBack(page, 113, 12)
+  })
+
+  test("with the back button, after a wrong number", async ({ page }) => {
+    await open(page, techSupport)
+    await read(page, 12, 200)
+    const place = await getPlace(page)
+    await goToStory(page, 112)
+    await expect.poll(() => getRemembered(page)).toBe(112)
+    await page.goBack()
+    await expect(page).toHaveURL(getAddress(12))
+    await waitForTwoLooks(page)
+    expect((await getPlace(page))?.href).toBe(place?.href)
+  })
+
+  test("but going on to the next page is not one", async ({ page }) => {
+    await open(page, getAddress(24))
+    await read(page, 25)
+    await goToNextPage(page, 26)
+    await read(page, 27)
+    expect((await getPlace(page))?.skipped).toBeUndefined()
   })
 })

@@ -17,6 +17,8 @@ export type Place = {
   next?: string
   /** Where the reader went on from, until the reader is reading here */
   previous?: Place
+  /** Where the reader was before jumping to here, which can be a mistake */
+  skipped?: Place
 }
 
 const getKey = (path: string) => `place:${path}`

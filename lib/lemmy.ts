@@ -1,4 +1,6 @@
 import { getEpisodes, isBofh } from "@/lib/bofh"
+import { getKey } from "@/lib/copy"
+import { findStills } from "@/lib/stills"
 import "server-only"
 
 // Set in next.config.js
@@ -34,6 +36,9 @@ function locate(name: string): [servers: string[], name: string] {
     : [[host], name]
 }
 
+/** A small copy of a picture that Lemmy does not have, see app/copy */
+type Copy = { path: string; original: string }
+
 export type Image = {
   /** Hosted by a Lemmy server that we know, so our server can resize it */
   image?: string
@@ -42,6 +47,8 @@ export type Image = {
   originalImage?: string
   /** A picture that Lemmy makes of a GIF or a video, to show before it plays */
   still?: string
+  /** What our server can show when Lemmy has nothing, with the best one first */
+  copies?: Copy[]
   /** What the image shows, for people who cannot see it */
   alt?: string
 }
@@ -170,6 +177,11 @@ function isVideoFile(url?: string) {
   return /\.(mp4|webm)$/i.test(url ?? "")
 }
 
+/** Imgur has a page for each of its GIFs, which are videos */
+function fixAddress(url?: string) {
+  return url?.replace(/^(https:\/\/i\.imgur\.com\/\w+)\.gifv$/, "$1.mp4")
+}
+
 /**
  * The browser plays videos directly, so they can come from anywhere. Those of the
  * Lemmy server go through app/pictrs, or they would not play on iPhones.
@@ -178,21 +190,57 @@ function getVideoSource(file: string) {
   return file.replace(`https://${host}/pictrs/`, "/pictrs/")
 }
 
+function getCopies(id: number, addresses: string[]): Copy[] {
+  return [...new Set(addresses)].map(original => ({
+    path: `/copy/${id}/${getKey(original)}`,
+    original,
+  }))
+}
+
+function getAddresses(text?: string): string[] {
+  return text?.match(/https:\/\/[^\s<>"')\]]+/g) ?? []
+}
+
+/** Finds the picture that a copy is of, but only when it is in the post */
+export async function findOriginal(id: string, key: string) {
+  const post = await getPost(id)
+  return [
+    ...(post?.copies ?? []).map(({ original }) => original),
+    ...getAddresses(post?.text).flatMap(address => [
+      address,
+      ...findStills(address),
+    ]),
+  ].find(original => getKey(original) === key)
+}
+
 /** Describes an image in the text of a post, which can also be a video */
-export function getMedia(address: string): (Image & { video?: string }) | null {
-  const url = URL.parse(address)
+export function getMedia(
+  address: string,
+  post: Post,
+): (Image & { video?: string }) | null {
+  const url = URL.parse(fixAddress(address)!)
   if (url?.protocol !== "https:") {
     return null
   }
+  // Other servers have other numbers for the same post
+  const canCopy =
+    isHosted(post.commentsUrl) && getAddresses(post.text).includes(address)
   if (isVideoFile(url.href)) {
-    return { video: getVideoSource(url.href), still: getStill(url.href) }
+    return {
+      video: getVideoSource(url.href),
+      still: getStill(url.href),
+      copies: canCopy ? getCopies(post.id, findStills(address)) : [],
+    }
   }
   const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
-  // Without its options, as the server asks for other sizes
-  return describeImage(
-    isLemmy ? url.origin + url.pathname : findFile(url.href),
-    url.href,
-  )
+  return {
+    ...describeImage(
+      // Without its options, as the server asks for other sizes
+      isLemmy ? url.origin + url.pathname : findFile(url.href),
+      address,
+    ),
+    copies: canCopy ? getCopies(post.id, [address]) : [],
+  }
 }
 
 // Lemmy does not always know that a page on these sites is a video
@@ -202,12 +250,13 @@ const videoSites =
 /** Finds the file of a video, or else the page to watch it on */
 function describeVideo(post: any): Pick<Post, "video" | "videoPage" | "still"> {
   const type = post.url_content_type ?? ""
-  const isVideo = type ? type.startsWith("video/") : isVideoFile(post.url)
+  const url = fixAddress(post.url)
+  const isVideo = type.startsWith("video/") || (!type && isVideoFile(url))
   // For a page with a video, Lemmy often knows the file
   const embed = isVideoFile(post.embed_video_url)
     ? post.embed_video_url
     : undefined
-  const file = isVideo ? post.url : embed
+  const file = isVideo ? url : embed
   if (isHttps(file)) {
     const still = getStill(file)
     return { video: getVideoSource(file), ...(still && { still }) }
@@ -266,6 +315,16 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     : undefined
 
   const picture = isImage ? post.url : undefined
+  const original = isHttps(picture) ? picture : undefined
+  const video = describeVideo(post)
+  const stills =
+    video.video || video.videoPage
+      ? [
+          ...findStills(post.embed_video_url),
+          ...findStills(post.url),
+          ...(isHttps(post.thumbnail_url) ? [post.thumbnail_url] : []),
+        ]
+      : []
 
   return {
     id: post.id,
@@ -280,11 +339,14 @@ function toPost({ post, creator, counts }: any, server = host): Post {
       isHosted(picture)
         ? picture
         : (thumbnail ?? findFile(picture) ?? findFile(post.thumbnail_url)),
-      isHttps(picture) ? picture : undefined,
+      original,
       thumbnail,
     ),
+    // Other servers have other numbers for the same post
+    copies:
+      server === host ? getCopies(post.id, original ? [original] : stills) : [],
     alt: post.alt_text,
-    ...describeVideo(post),
+    ...video,
     ...describeArchive(post, creator),
   }
 }

@@ -3,7 +3,7 @@ import "server-only"
 import React from "react"
 import Image from "next/image"
 import type { Image as ImageData } from "@/lib/lemmy"
-import { getPlaceholder } from "@/lib/placeholder"
+import { loadImage } from "@/lib/placeholder"
 
 type Props = ImageData & {
   alt?: string
@@ -14,27 +14,26 @@ export default async function PostImage({
   image,
   thumbnail,
   originalImage,
+  copies,
   alt,
   preload,
 }: Props) {
-  // The thumbnail has the same proportions and is usually much smaller
-  const src = thumbnail ?? image
-  // One broken image should not take the rest of the page down with it
-  const placeholder =
-    src &&
-    (await getPlaceholder(src).catch(error => {
-      console.error("Could not load image", src, error)
-      return null
-    }))
-
   // Is also what the browser shows when an image is gone
   const original = originalImage ? new URL(originalImage) : undefined
   const kind = original?.pathname.endsWith(".gif") ? "GIF" : "image"
   const source = original && `${kind} from ${original.host}`
 
-  if (image && placeholder) {
-    // Lemmy only has a small copy of images on other servers
-    const isCopy = !!original && image === thumbnail && image !== originalImage
+  // A copy of a GIF does not move, so the reader gets the original after a tap
+  const loaded =
+    kind === "GIF" ? null : await loadImage({ image, thumbnail, copies })
+
+  if (loaded) {
+    const { src } = loaded
+    // These are only small
+    const isCopy =
+      !!original &&
+      (src === thumbnail || src !== image) &&
+      src !== originalImage
     const picture = (
       <Image
         alt={alt || (isCopy ? `Open ${source}` : "")}
@@ -42,14 +41,14 @@ export default async function PostImage({
         // that is half the download
         sizes="(min-resolution: 2.5dppx) and (max-width: 756px) 67vw, (max-width: 756px) 100vw, 756px"
         width={756}
-        height={Math.round(756 / placeholder.aspectRatio)}
+        height={Math.round(756 / loaded.aspectRatio)}
         style={{
           width: "100%",
           height: "auto",
         }}
-        src={image}
+        src={src}
         placeholder="blur"
-        blurDataURL={placeholder.blurDataURL}
+        blurDataURL={loaded.blurDataURL}
         preload={preload}
         fetchPriority={preload ? "high" : undefined}
       />

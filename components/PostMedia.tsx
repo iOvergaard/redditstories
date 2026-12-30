@@ -21,6 +21,7 @@ export default function PostMedia({ post, isFirst }: Props) {
         image={post.image}
         thumbnail={post.thumbnail}
         originalImage={post.originalImage}
+        copies={post.copies}
         alt={post.alt}
         preload={isFirst}
       />

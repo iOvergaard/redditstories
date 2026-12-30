@@ -2,7 +2,7 @@ import "server-only"
 
 import { findImages } from "@/components/PostText"
 import type { Image, Post } from "@/lib/lemmy"
-import { getPlaceholder } from "@/lib/placeholder"
+import { loadImage } from "@/lib/placeholder"
 
 export type Picture = {
   id: string
@@ -14,7 +14,7 @@ export type Picture = {
   ratio: number
   /** How much of the width of a phone it gets, in percent */
   share: number
-  /** Hosted by Lemmy, so the server can resize it. Of a GIF or video, it is a still. */
+  /** One that the server can resize. Of a GIF or video, it is a still. */
   image?: string
   blur?: string
   kind?: "GIF" | "video"
@@ -40,18 +40,10 @@ async function describe(
 ): Promise<Omit<Picture, "share"> | null> {
   const { originalImage, video, videoPage } = media
   const isGif = !video && !!originalImage?.endsWith(".gif")
-  const src = media.thumbnail ?? media.image ?? media.still
-  const image = media.image ?? media.still
-  const placeholder =
-    src &&
-    (await getPlaceholder(src).catch(error => {
-      console.error("Could not load image", src, error)
-      return null
-    }))
+  const loaded = await loadImage(media)
 
   const original = video ?? originalImage
-  const isShown = !!image && !!placeholder
-  if (!isShown && !original && !videoPage) {
+  if (!loaded && !original && !videoPage) {
     return null
   }
 
@@ -62,10 +54,10 @@ async function describe(
     // The app cannot show posts that it reads from other servers
     href: post.commentsUrl.replace(`${host}/`, "/"),
     // Otherwise there is only a title, which needs less room
-    ratio: isShown ? placeholder.aspectRatio : 0.75,
-    ...(isShown && { image, blur: placeholder.blurDataURL }),
+    ratio: loaded?.aspectRatio ?? 0.75,
+    ...(loaded && { image: loaded.src, blur: loaded.blurDataURL }),
     kind: video || videoPage ? "video" : isGif ? "GIF" : undefined,
-    file: video || isGif || !isShown ? original : undefined,
+    file: video || isGif || !loaded ? original : undefined,
     source:
       original?.startsWith("/") || original?.startsWith(`${host}/`)
         ? undefined

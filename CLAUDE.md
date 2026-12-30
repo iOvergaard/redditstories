@@ -22,7 +22,8 @@ login, voting, posting or database.
    hyphenation in `app/global.css`, `components/Post.module.css` and
    `components/PostText.module.css`. Preserve it, also when improving other
    things, and ask before changing any of it. The letters are large on purpose, for
-   reading in bed.
+   reading in bed. Only code and drawings made of letters are not justified, as that
+   pulls them apart.
 
 It is also a playground for new Next.js features, so trying one is welcome when
 it helps with the points above.

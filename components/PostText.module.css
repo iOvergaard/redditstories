@@ -2,8 +2,21 @@
   text-align: justify;
 }
 
+/* Code and drawings made of letters fall apart when their lines are stretched */
+.text pre,
+.text code {
+  text-align: left;
+  hyphens: none;
+}
+
 .text pre {
   white-space: pre-wrap;
+}
+
+/* In a sentence, only a block has an alignment of its own */
+.text :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .image {

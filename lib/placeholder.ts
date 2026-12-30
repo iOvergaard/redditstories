@@ -38,11 +38,7 @@ const getPlaceholderOfCopy = keep(
     describe(Buffer.from(await makeCopy(address), "base64")),
 )
 
-/**
- * Finds a version of an image that the server can resize, and its preview. One of
- * Lemmy is best, as that is already small, but it does not have all of them.
- */
-export async function loadImage({ image, thumbnail, copies }: Image) {
+async function findVersion({ image, thumbnail, copies }: Image) {
   if (image) {
     try {
       // The thumbnail has the same proportions and is usually much smaller
@@ -59,4 +55,19 @@ export async function loadImage({ image, thumbnail, copies }: Image) {
     }
   }
   return null
+}
+
+/**
+ * Finds a version of an image that the server can resize, and its preview. One of
+ * Lemmy is best, as that is already small, but it does not have all of them.
+ */
+export async function loadImage(image: Image) {
+  // Lemmy can take as long before this, and Vercel stops the page after 30 seconds
+  let timer
+  const timeout = new Promise<null>(resolve => {
+    timer = setTimeout(resolve, 12_000, null)
+  })
+  const version = await Promise.race([findVersion(image), timeout])
+  clearTimeout(timer)
+  return version
 }

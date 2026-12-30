@@ -94,11 +94,13 @@ structure and an open API. The name is from the Reddit days.
   icon has no text, so give it a label. `ViewLink` leads back to the line in an archive,
   as looking at the pictures is not reading.
 - `lib/view.ts` remembers on the phone whether the reader last chose the list or the
-  collage of each community. Links lead there right away. The server does not know it,
-  so a script at the top of the list goes to the collage for an address that says nothing
-  else. A link to a story, the back button and a reload are left alone.
+  collage of each community. Both have the same address, so Esc and the back button leave
+  the community. Links in the app ask for a view with `?view=`, which `ViewLink` removes
+  after the page has arrived. For all other addresses, `next.config.js` keeps the choice
+  in a cookie that is only sent for that community, so the phone never gets both. A link
+  to a story always asks for the list. Old links with `?view=collage` still work.
 - Every community has a collage, also those for reading, as some of their posts have
-  pictures. Lemmy ignores `?view=collage`, so the address also works there.
+  pictures.
   `lib/collage.ts` finds the pictures and their proportions on the server. From those,
   the styles alone make rows that fill the width, so nothing moves while loading. It
   calculates the same rows for a phone, to tell the browser which size of each picture
@@ -116,7 +118,7 @@ structure and an open API. The name is from the Reddit days.
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
   GIFs, the collage and images that the server does not load are not saved. Failed
-  downloads are tried three more times. The address of a collage shows the saved list.
+  downloads are tried three more times. Offline, the collage shows the saved list.
 
 ## Easy to break
 
@@ -125,6 +127,10 @@ structure and an open API. The name is from the Reddit days.
   turns `?pageCursor=` into a part of the path.
 - **Keeping.** Use `keep` and not `unstable_cache`, which forgets everything when the
   compiled code changes. Small servers then get all requests again.
+- **Two views at one address.** The browser and Next.js keep pages by their address, so a
+  link to the collage needs `?view=collage`. A page from before the choice can still come
+  back with the back button, which `ViewLink` notices. Requests that are not a tap, like
+  in `NextPageLink`, must not send or get cookies, or they undo the choice.
 - **Prefetching.** Next.js downloads cached pages behind all visible links in full,
   so lists of communities use `CommunityLink`. This only shows once the pages are
   cached, so visit them before measuring a download.
@@ -159,8 +165,7 @@ structure and an open API. The name is from the Reddit days.
   communities after ten seconds. They are kept for a day, or the servers would get the
   same requests every five minutes.
 - **Stills.** Do not let Lemmy make them of a GIF (`?format=jpg`), as a large one takes it
-  many seconds. `lib/copy.ts` only gets the first two megabytes, which start with the
-  first image. The collage shows a title when all of it fails, such as for a GIF that is
+  many seconds. `lib/copy.ts` only gets the start of the file, with the first image. The collage shows a title when all of it fails, such as for a GIF that is
   gone.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.

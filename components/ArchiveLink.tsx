@@ -4,6 +4,7 @@ import Link from "next/link"
 import CommunityLink from "@/components/CommunityLink"
 import SendPlace from "@/components/SendPlace"
 import { usePlace } from "@/lib/place"
+import { withView } from "@/lib/view"
 
 type Props = {
   name: string
@@ -16,7 +17,7 @@ export default function ArchiveLink({ name, title }: Props) {
   const place = usePlace(path)
   return (
     <>
-      <CommunityLink name={name} href={place?.href}>
+      <CommunityLink name={name} href={place && withView(place.href, "list")}>
         {title ?? path}
       </CommunityLink>
       {place && (
@@ -24,7 +25,7 @@ export default function ArchiveLink({ name, title }: Props) {
           Continues at {place.position && `${place.position}, `}“{place.title}”
           <br />
           {/* Keeps the place until the reader is reading again, see ReadingPlace */}
-          <Link href={`${path}#top`} prefetch={false}>
+          <Link href={withView(`${path}#top`, "list")} prefetch={false}>
             Start again
           </Link>
           &nbsp;|&nbsp;

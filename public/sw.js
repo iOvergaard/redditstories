@@ -19,6 +19,8 @@ function findSaved(url) {
   // Next.js adds this when it navigates without loading a new page
   key.searchParams.delete("_rsc")
   key.searchParams.delete("missing")
+  // The collage is not saved, but the stories on the same page are
+  key.searchParams.delete("view")
   if (key.pathname === "/_next/image") {
     // Only one size of each image is saved
     key.searchParams.delete("w")
@@ -27,30 +29,9 @@ function findSaved(url) {
   return caches.match(key, { ignoreVary: true })
 }
 
-// The collage is not saved, but the stories of the same page can be
-async function findList(url, isNavigation) {
-  const list = new URL(url)
-  if (list.searchParams.get("view") !== "collage") {
-    return
-  }
-  list.searchParams.delete("view")
-  list.searchParams.delete("_rsc")
-  if (!(await findSaved(list))) {
-    return
-  }
-  // See lib/view.ts
-  list.hash = list.search ? "" : "#list"
-  // Next.js loads the page in the normal way when it gets HTML
-  return isNavigation
-    ? Response.redirect(list)
-    : new Response("", { headers: { "Content-Type": "text/html" } })
-}
-
 async function answer(request) {
   const url = new URL(request.url)
-  const saved =
-    (await findSaved(url)) ??
-    (await findList(url, request.mode === "navigate"))
+  const saved = await findSaved(url)
 
   // The name of scripts, styles and images changes with their content. Next.js
   // asks for a page again after it gets HTML, which should not take as long.

@@ -63,6 +63,8 @@ async function download(url: string, attempt = 0) {
       cache: url.startsWith("/_next/static/") ? "default" : "no-store",
       // Without this, images come as PNG and JPEG, which are up to twice as large
       headers: { Accept: "image/avif,image/webp,*/*" },
+      // Always the list, also for who last chose the collage
+      credentials: "omit",
       signal: AbortSignal.timeout(60_000),
     })
     if (!response.ok) {

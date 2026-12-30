@@ -1,32 +1,27 @@
 import { useSyncExternalStore } from "react"
 
 /**
- * Remembers on the phone how the reader last looked at each community, as a list of
- * stories or as a collage of its pictures.
+ * Remembers how the reader last looked at each community, as a list of stories or as
+ * a collage of its pictures. Both have the same address, but the browser and Next.js
+ * keep pages by their address. So links say which one they want, and ViewLink removes
+ * that again. For a page without it, next.config.js keeps the same in a cookie.
  */
 export type View = "list" | "collage"
 
-const prefix = "view:"
-
-/**
- * Says to show the list, also to who last looked at the collage. Only needed where
- * the app cannot tell the browser what the reader chose.
- */
-export const asList = "#list"
+const getKey = (path: string) => `view:${path}`
 
 export function setView(path: string, view: View) {
   try {
-    localStorage.setItem(prefix + path, view)
+    localStorage.setItem(getKey(path), view)
   } catch {
     // It is blocked or full, and the app works without it
   }
 }
 
-function getView(path: string): View {
+export function getView(path: string): View {
   try {
-    return localStorage.getItem(prefix + path) === "collage"
-      ? "collage"
-      : "list"
+    const view = localStorage.getItem(getKey(path))
+    return view === "collage" ? view : "list"
   } catch {
     return "list"
   }
@@ -42,21 +37,15 @@ function subscribe(onChange: () => void) {
   }
 }
 
-/** Is undefined until the scripts have arrived, as the server does not know it */
-export function useView(path: string): View | undefined {
+export function useView(path: string): View {
   return useSyncExternalStore(
     subscribe,
     () => getView(path),
-    () => undefined,
+    () => "list",
   )
 }
 
-/**
- * Runs before the browser shows the list, as every visitor gets the same page. Only
- * for its address without anything else, like a bookmark. A link to a story, a reload
- * and the back button show what they showed before.
- */
-export const viewScript = `try{
-if(location.hash==="${asList}")history.replaceState(history.state,"",location.pathname)
-else if(!location.hash&&!location.search&&performance.getEntriesByType("navigation")[0].type==="navigate"&&localStorage.getItem("${prefix}"+decodeURIComponent(location.pathname))==="collage")location.replace("?view=collage")
-}catch{}`
+export function withView(href: string, view: View) {
+  const [page, hash] = href.split("#")
+  return `${page}${page.includes("?") ? "&" : "?"}view=${view}${hash ? `#${hash}` : ""}`
+}

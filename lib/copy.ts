@@ -8,9 +8,6 @@ import { keep } from "@/lib/keep"
 
 const maxBytes = 20_000_000
 
-// A GIF starts with its first image, and the others can be many megabytes
-const maxGifBytes = 2_000_000
-
 // Next.js makes it smaller for each phone
 const maxWidth = 1080
 
@@ -40,6 +37,16 @@ async function isPublic({ protocol, port, hostname }: URL) {
   return addresses.every(({ address }) => !privateAddresses.check(address))
 }
 
+/**
+ * A GIF starts with its size and its first image, and the others can be many megabytes.
+ * Each pixel takes at most 1.5 bytes, and the rest is for colors and comments.
+ */
+function getUsefulBytes(start: Buffer) {
+  return start.toString("latin1", 0, 4) === "GIF8"
+    ? start.readUInt16LE(6) * start.readUInt16LE(8) * 1.51 + 100_000
+    : Infinity
+}
+
 /** Reads a file, or only the start of a GIF, and stops when it is too large */
 async function read(response: Response) {
   const parts: Uint8Array[] = []
@@ -50,7 +57,7 @@ async function read(response: Response) {
       throw new Error("The image is too large")
     }
     parts.push(part)
-    if (size > maxGifBytes && Buffer.concat(parts, 4).toString() === "GIF8") {
+    if (size > getUsefulBytes(Buffer.concat(parts, 10))) {
       break
     }
   }
@@ -77,8 +84,8 @@ export const makeCopy = keep("copy", 30, async (address: string) => {
     headers: { Accept: "image/avif,image/webp,image/*" },
     // It could lead to an address that is not public
     redirect: "error",
-    // One slow image should not hold up the page until Vercel stops it
-    signal: AbortSignal.timeout(5000),
+    // Small servers can be slow, mostly when a page needs many of their images
+    signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) {
     throw new Error(`Request for image failed with status ${response.status}`)

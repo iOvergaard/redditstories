@@ -7,6 +7,7 @@ import {
   getNextPageLink,
   getPlace,
   getScroll,
+  getStories,
   getTop,
   nosleep,
   open,
@@ -17,6 +18,7 @@ import {
   waitForTwoLooks,
 } from "./helpers"
 
+// The app removes ?view= from the address
 const pictures = "/c/pics?view=collage"
 const gifs = "/c/gifs?view=collage"
 
@@ -47,11 +49,11 @@ test("a community with pictures links to its collage and back", async ({
 }) => {
   await open(page, "/c/pics")
   await page.getByRole("link", { name: "Show as a collage" }).click()
-  await expect(page).toHaveURL(pictures)
+  await expect(getTiles(page)).not.toHaveCount(0)
   expect(await getTiles(page).count()).toBeGreaterThan(9)
 
   await getNextPageLink(page).click()
-  await expect(page).toHaveURL(/\?view=collage&pageCursor=\w+$/)
+  await expect(page).toHaveURL(/\?pageCursor=\w+$/)
   const cursor = new URL(page.url()).searchParams.get("pageCursor")
   await page.getByRole("link", { name: "Show as a list" }).click()
   await expect(page).toHaveURL(`/c/pics?pageCursor=${cursor}`)
@@ -85,9 +87,8 @@ for (const { path, hasNumbers } of [
         expect((await go.boundingBox())!.y).toBe(y)
       }
       await link.click()
-      await expect(page).toHaveURL(
-        other === "collage" ? `${path}?view=collage` : path,
-      )
+      await expect(link).toHaveCount(0)
+      await expect(page).toHaveURL(path)
     }
   })
 }
@@ -100,7 +101,6 @@ test.describe("looking at the pictures of an archive", () => {
     const place = await getPlace(page)
 
     await page.getByRole("link", { name: "Show as a collage" }).click()
-    await expect(page).toHaveURL(`${techSupport}?view=collage&pageCursor=2`)
     await page.getByRole("link", { name: "Show as a list" }).click()
     await expect(page).toHaveURL(getAddress(33))
     await waitForTwoLooks(page)
@@ -116,9 +116,9 @@ test.describe("looking at the pictures of an archive", () => {
     const place = await getPlace(page)
 
     await page.getByRole("link", { name: "Show as a collage" }).click()
-    await expect(page).toHaveURL(`${techSupport}?view=collage`)
+    await expect(getStories(page)).toHaveCount(0)
     await getNextPageLink(page).click()
-    await expect(page).toHaveURL(`${techSupport}?view=collage&pageCursor=2`)
+    await expect(page).toHaveURL(`${techSupport}?pageCursor=2`)
     await page.getByRole("link", { name: "Show as a list" }).click()
     await expect(page).toHaveURL(`${techSupport}?pageCursor=2#top`)
     await waitForTwoLooks(page)
@@ -158,7 +158,7 @@ test.describe("a picture", () => {
     await swipeTo(page, ids[7])
     await page.goBack()
     await expect(getViewer(page)).toHaveCount(0)
-    await expect(page).toHaveURL(pictures)
+    await expect(page).toHaveURL("/c/pics")
     await expect(page.locator(`#tile-${ids[7]}`)).toBeInViewport()
     expect(Math.abs((await getScroll(page)) - scroll)).toBeLessThan(664)
   })
@@ -194,7 +194,7 @@ test.describe("a picture", () => {
     // There is no page before it to go back to
     await page.keyboard.press("Escape")
     await expect(getViewer(page)).toHaveCount(0)
-    await expect(page).toHaveURL(pictures)
+    await expect(page).toHaveURL("/c/pics")
   })
 
   test("leads to its post, and going back shows it again", async ({ page }) => {
@@ -220,7 +220,7 @@ test.describe("a picture", () => {
     const next = getViewer(page).getByRole("link", { name: /^Next page/ })
     await next.evaluate(link => link.scrollIntoView())
     await next.click()
-    await expect(page).toHaveURL(/\?view=collage&pageCursor=\w+$/)
+    await expect(page).toHaveURL(/\?pageCursor=\w+$/)
     await expect(getViewer(page)).toHaveCount(0)
     await expectScroll(page, 0)
   })

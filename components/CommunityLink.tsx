@@ -2,12 +2,12 @@
 
 import Link from "next/link"
 import LinkArrow from "@/components/LinkArrow"
-import { useView } from "@/lib/view"
+import { useView, withView } from "@/lib/view"
 
 type Props = {
   name: string
   /** A place in the community, instead of its first page */
-  href?: string
+  href?: string | null
   children: React.ReactNode
 }
 
@@ -20,7 +20,7 @@ export default function CommunityLink({ name, href, children }: Props) {
   const view = useView(path)
   return (
     <Link
-      href={href ?? (view === "collage" ? `${path}?view=collage` : path)}
+      href={href ?? (view === "collage" ? withView(path, view) : path)}
       prefetch={false}
     >
       {children} <LinkArrow />

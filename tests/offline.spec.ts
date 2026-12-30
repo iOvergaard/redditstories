@@ -92,7 +92,10 @@ test("the collage of a saved community shows the saved list", async ({
   await page.goto("/c/pics")
   await expect(getStories(page)).not.toHaveCount(0)
   await expect(page).toHaveURL("/c/pics")
+  // The address is the same before and after the tap, so wait for the page
+  const isLoaded = page.waitForEvent("load")
   await page.getByRole("link", { name: "Show as a collage" }).click()
+  await isLoaded
   await expect(page).toHaveURL("/c/pics")
   await expect(getStories(page)).not.toHaveCount(0)
 

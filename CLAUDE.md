@@ -157,12 +157,21 @@ Use Yarn 1 and Node.js 22.13 or later.
 yarn dev
 yarn build         # Also checks the types
 yarn lint
-npx prettier --check app components lib
+yarn test          # Builds and starts the app itself, takes about two minutes
+npx prettier --check app components lib tests playwright.config.ts
 ```
 
-There are no automated tests. Check changes against `yarn build && yarn start`
-in a phone-sized browser, because caching, prefetching and offline behaviour are
-different in `yarn dev`.
+The tests in `tests/` read stories in a phone-sized browser, which
+`npx playwright install chromium` gets the first time. They use a production build,
+because caching, prefetching and offline behaviour are different in `yarn dev`. Do
+the same when checking something by hand, with `yarn build && yarn start`.
+
+- `yarn test tests/place.spec.ts` runs one file, and `BASE_URL=https://... yarn test`
+  tests another address without building anything.
+- Run them by hand and not on every push. The stories come from small servers that
+  volunteers run, which is also why a test can fail when one of those is down.
+- They wait as long as a reader would, since many mistakes were in the timing. Do not
+  let failed tests run again by themselves, as that would hide those.
 
 It is hosted on Vercel, which deploys `main` and makes a preview of every other
 branch that is pushed.

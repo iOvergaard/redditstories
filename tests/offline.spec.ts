@@ -3,6 +3,7 @@ import {
   continueFromHome,
   expect,
   getAddress,
+  getNextPageLink,
   getPlace,
   getStories,
   getStoryInView,
@@ -109,4 +110,33 @@ test("the collage of a saved community shows the saved list", async ({
     await page.goto("/c/pics")
     await expect(getStories(page)).toHaveCount(0, { timeout: 1000 })
   }).toPass()
+})
+
+test("saving goes on while the reader opens the next page", async ({
+  page,
+}) => {
+  await open(page, techSupport)
+  // Not for the tap on the link, which has _rsc in its address
+  await page.route(
+    url => url.pathname === techSupport && !url.searchParams.has("_rsc"),
+    async route => {
+      await new Promise(resolve => setTimeout(resolve, 5000))
+      await route.continue()
+    },
+  )
+  await page.getByRole("button", { name: "Save for offline" }).click()
+  await getNextPageLink(page).click()
+  await expect(page).toHaveURL(/pageCursor=2/)
+  // A second one at the same time removed both
+  // Next.js has an empty one as well
+  const status = page.getByRole("status").filter({ hasText: /./ })
+  await expect(status).toHaveText(/^Saving/)
+  await expect(
+    page.getByRole("button", { name: "Save for offline" }),
+  ).toBeDisabled()
+
+  await expect(status).toHaveText("Saved for offline", { timeout: 60_000 })
+  await expect(page.getByRole("button", { name: "Update" })).toBeEnabled()
+  await page.goto("/saved")
+  await expect(page.getByRole("listitem")).toHaveCount(1)
 })

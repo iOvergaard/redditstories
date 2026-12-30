@@ -1,4 +1,4 @@
-import type { Dispatch } from "react"
+import { useSyncExternalStore } from "react"
 import { getPlace } from "@/lib/place"
 
 /**
@@ -46,11 +46,16 @@ export async function getSaved(): Promise<SavedCommunity[]> {
   return saved.flat().sort((a, b) => b.savedAt - a.savedAt)
 }
 
-export async function removeSaved(path: string, except?: string) {
+/** Removes all copies of a community, or only those from before this one */
+export async function removeSaved(path: string, before?: string) {
   const names = await caches.keys()
   await Promise.all(
     names
-      .filter(name => name.startsWith(`${prefix}${path}:`) && name !== except)
+      // Another tab can be saving a newer one
+      .filter(
+        name =>
+          name.startsWith(`${prefix}${path}:`) && (!before || name < before),
+      )
       .map(name => caches.delete(name)),
   )
 }
@@ -87,10 +92,53 @@ async function download(url: string, attempt = 0) {
   }
 }
 
-export async function saveCommunity(
-  path: string,
-  onProgress: Dispatch<string>,
-) {
+type Status = { text: string; isSaving?: boolean; hasFailed?: boolean }
+
+// Saving goes on while the reader opens another page, where the button has to know it
+const statuses = new Map<string, Status>()
+const listeners = new Set<() => void>()
+
+function setStatus(path: string, status: Status) {
+  statuses.set(path, status)
+  listeners.forEach(onChange => onChange())
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+  }
+}
+
+const noStatus: Status = { text: "" }
+
+export function useSaveStatus(path: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => statuses.get(path) ?? noStatus,
+    () => noStatus,
+  )
+}
+
+/** The reader has seen how it ended */
+export function clearStatus(path: string) {
+  if (!statuses.get(path)?.isSaving) {
+    statuses.delete(path)
+  }
+}
+
+export async function saveCommunity(path: string) {
+  setStatus(path, { text: "Saving…", isSaving: true })
+  try {
+    await downloadCommunity(path)
+    setStatus(path, { text: "Saved for offline" })
+  } catch (error) {
+    console.error("Could not save", path, error)
+    setStatus(path, { text: "Could not be saved", hasFailed: true })
+  }
+}
+
+async function downloadCommunity(path: string) {
   await navigator.serviceWorker.register("/sw.js")
   // Ask the browser not to remove this when it needs space
   await navigator.storage?.persist?.()
@@ -135,7 +183,7 @@ export async function saveCommunity(
   try {
     let next: string | null | undefined = start
     for (let page = 1; next && page <= maxPages; page++) {
-      onProgress(`Saving page ${page}…`)
+      setStatus(path, { text: `Saving page ${page}…`, isSaving: true })
       const html: Document = await savePage(next)
       stories += html.querySelectorAll("article article").length
 

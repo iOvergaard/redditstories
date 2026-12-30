@@ -63,16 +63,12 @@ module.exports = {
     remotePatterns: [
       { protocol: 'https', hostname: LEMMY_HOST },
       // Only the small versions that lib/lemmy.ts asks for
-      ...IMAGE_HOSTS.flatMap(hostname =>
-        ['?format=webp&thumbnail=1024', '?format=jpg&thumbnail=512'].map(
-          search => ({
-            protocol: 'https',
-            hostname,
-            pathname: '/pictrs/image/*',
-            search,
-          }),
-        ),
-      ),
+      ...IMAGE_HOSTS.map(hostname => ({
+        protocol: 'https',
+        hostname,
+        pathname: '/pictrs/image/*',
+        search: '?format=webp&thumbnail=1024',
+      })),
     ],
   },
   env: { LEMMY_HOST, IMAGE_HOSTS: IMAGE_HOSTS.join(' ') },

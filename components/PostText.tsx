@@ -113,7 +113,7 @@ function renderBlocks(tokens: Token[], post: Post) {
       : token,
   )) {
     if (token.type === "image") {
-      const media = getMedia(token.href)
+      const media = getMedia(token.href, post)
       if (media && token.href !== post.url) {
         endText()
         blocks.push(
@@ -164,7 +164,7 @@ export function findImages(post: Post) {
     ? find(marked.lexer(limitEmphasis(post.text)))
         .filter(({ href }: Tokens.Generic) => href !== post.url)
         .flatMap(({ href, text }: Tokens.Generic) => {
-          const media = getMedia(href)
+          const media = getMedia(href, post)
           return media ? { ...media, alt: text as string } : []
         })
     : []

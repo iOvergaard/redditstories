@@ -49,6 +49,7 @@ structure and an open API. The name is from the Reddit days.
 | `/saved`               | `app/saved/page.tsx`               | What is saved on this phone           |
 | `/r/name`              | `next.config.js`                   | Redirects to `/c/name`                |
 | `/pictrs/image/file`   | `app/pictrs/image/[file]/route.ts` | A video that Lemmy is hosting         |
+| `/copy/123/key`        | `app/copy/[post]/[key]/route.ts`   | A small copy of a picture in a post   |
 
 - `lib/lemmy.ts` is the only file that knows Lemmy's API. It turns the answers
   into the `Post` type that the components use.
@@ -71,9 +72,10 @@ structure and an open API. The name is from the Reddit days.
   whose old FAQ asks to show his name, his copyright and who owns the electronic
   rights, and to leave the text unchanged. Keep that credit on every page.
   Later episodes belong to The Register, so the last page links to the one there that
-  resolves its cliffhanger. His site is small and has no HTTPS, so each episode is
-  fetched at most once a month. It caches the story and not the answer, or a page with
-  an error would stay for a month. Episodes have a year and a number, but no date.
+  resolves its cliffhanger. His site is small and has no HTTPS, so `lib/keep.ts` keeps each
+  episode for good. It keeps the story and not the answer, which can be a page with an
+  error. They are not in this repository, as it is public and the stories are his.
+  Episodes have a year and a number, but no date.
 - The original BOFH stories, which began on Usenet in 1992, are under 2000 on that site.
   They have a page of their own, as the first one of 1995 says that he is back. Seven
   that the author's site does not have come from the archive of a fan.
@@ -91,6 +93,10 @@ structure and an open API. The name is from the Reddit days.
 - Every community has the same row of icons (`Controls`), as a list and as a collage. An
   icon has no text, so give it a label. `ViewLink` leads back to the line in an archive,
   as looking at the pictures is not reading.
+- `lib/view.ts` remembers on the phone whether the reader last chose the list or the
+  collage of each community. Links lead there right away. The server does not know it,
+  so a script at the top of the list goes to the collage for an address that says nothing
+  else. A link to a story, the back button and a reload are left alone.
 - Every community has a collage, also those for reading, as some of their posts have
   pictures. Lemmy ignores `?view=collage`, so the address also works there.
   `lib/collage.ts` finds the pictures and their proportions on the server. From those,
@@ -101,17 +107,24 @@ structure and an open API. The name is from the Reddit days.
   (`#photo-123`), so the back button closes it. It only exists while it is open, and
   shows the small picture until the large one arrives. What the reader taps on plays
   right away, but a swipe to a video or a GIF downloads nothing but a still.
+- Lemmy has no small version of many pictures, so `lib/copy.ts` makes one. `/copy` finds
+  the picture by its key in the post, and never gets an address from the visitor.
+- The server cannot make a still of a video. `lib/stills.ts` knows where YouTube, Imgur,
+  RedGifs and all Lemmy servers have one. Others, like Catbox, only show a title.
+- Esc closes a picture and otherwise goes back (`EscapeKey`), but not out of the app.
 - "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
   with their images, scripts and styles in a cache of its own. `public/sw.js`
   shows them when the connection fails or takes more than five seconds. Videos,
   GIFs, the collage and images that the server does not load are not saved. Failed
-  downloads are tried three more times.
+  downloads are tried three more times. The address of a collage shows the saved list.
 
 ## Easy to break
 
 - **Caching.** Pages are only cached because they export `generateStaticParams`
   and do not read `searchParams`. That is why a rewrite in `next.config.js`
   turns `?pageCursor=` into a part of the path.
+- **Keeping.** Use `keep` and not `unstable_cache`, which forgets everything when the
+  compiled code changes. Small servers then get all requests again.
 - **Prefetching.** Next.js downloads cached pages behind all visible links in full,
   so lists of communities use `CommunityLink`. This only shows once the pages are
   cached, so visit them before measuring a download.
@@ -130,10 +143,13 @@ structure and an open API. The name is from the Reddit days.
 - **Errors.** `lib/lemmy.ts` returns `null` only when something does not exist
   and throws on any other failure. Next.js then keeps serving the cached page
   during an outage, instead of caching "Not Found".
-- **Images.** Anyone can post an image on Lemmy. The server only loads those that
-  `LEMMY_HOST` itself is hosting, and small versions from a few other large Lemmy
-  servers (`IMAGE_HOSTS` in `next.config.js`), so keep `next` and `sharp` up to date. The
-  browser loads others after a tap, and all GIFs, as Next.js does not resize them.
+- **Images.** Anyone can post an image on Lemmy, so keep `next` and `sharp` up to date.
+  Next.js only loads those that `LEMMY_HOST` itself is hosting, small versions from a few
+  other large Lemmy servers (`IMAGE_HOSTS` in `next.config.js`) and our own copies. All
+  others go through `lib/copy.ts`, which refuses private networks, redirects, large files
+  and other types, like SVG. Do not let it get an address that is not in a post. When all
+  of that fails, the browser loads the original after a tap. It also does so for GIFs, as
+  Next.js does not resize them.
 - **Images in text.** Lemmy has no galleries, so posts with several images have
   them in their text. `PostText` splits the text around them and shows them with
   `PostImage`, like the main image. The sanitizer still removes every other `img`,
@@ -142,9 +158,10 @@ structure and an open API. The name is from the Reddit days.
   and even some thumbnails are many megabytes each, and Vercel stopped image
   communities after ten seconds. They are kept for a day, or the servers would get the
   same requests every five minutes.
-- **Stills.** Lemmy makes them of its own GIFs and videos (`?format=jpg`). A large GIF
-  can take longer than the page waits. The collage then shows a title, as it does for
-  pictures that the server does not load.
+- **Stills.** Do not let Lemmy make them of a GIF (`?format=jpg`), as a large one takes it
+  many seconds. `lib/copy.ts` only gets the first two megabytes, which start with the
+  first image. The collage shows a title when all of it fails, such as for a GIF that is
+  gone.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.

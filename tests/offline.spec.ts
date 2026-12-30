@@ -77,3 +77,27 @@ test("the next page of a saved archive opens after losing the connection", async
   await page.goto(tifu)
   await expect(page.getByText("That page is not saved")).toBeVisible()
 })
+
+test("the collage of a saved community shows the saved list", async ({
+  page,
+  context,
+}) => {
+  await open(page, "/c/pics")
+  await save(page)
+  await page.getByRole("link", { name: "Show as a collage" }).click()
+  await expect(page).toHaveURL("/c/pics?view=collage")
+  await context.setOffline(true)
+
+  // The app remembers the collage, but only has the list
+  await page.goto("/c/pics")
+  await expect(getStories(page)).not.toHaveCount(0)
+  await expect(page).toHaveURL("/c/pics")
+  await page.getByRole("link", { name: "Show as a collage" }).click()
+  await expect(page).toHaveURL("/c/pics")
+  await expect(getStories(page)).not.toHaveCount(0)
+
+  await page.goto("/saved")
+  await page.getByRole("listitem").getByRole("link").click()
+  await expect(page).toHaveURL("/c/pics")
+  await expect(getStories(page)).not.toHaveCount(0)
+})

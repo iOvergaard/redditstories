@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import styles from "./SavedList.module.css"
 import Icon from "@/components/Icon"
 import { getSaved, removeSaved, type SavedCommunity } from "@/lib/saved"
+import { asList } from "@/lib/view"
 
 export default function SavedList() {
   const [saved, setSaved] = useState<SavedCommunity[]>()
@@ -44,8 +45,11 @@ export default function SavedList() {
       <ul className={styles.list}>
         {saved.map(({ path, start, stories, bytes, savedAt }) => (
           <li key={path}>
-            {/* Loads the page in the normal way, which always works offline */}
-            <a href={start ?? path}>{path.replace("/c/", "")}</a>
+            {/* Loads the page in the normal way, which always works offline. The
+                collage is not saved. */}
+            <a href={!start || start === path ? path + asList : start}>
+              {path.replace("/c/", "")}
+            </a>
             <small>
               {stories} stories, saved {new Date(savedAt).toLocaleDateString()},{" "}
               {(bytes / 1e6).toFixed(1)} MB{" "}

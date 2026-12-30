@@ -1,6 +1,7 @@
 import "./global.css"
 import React from "react"
 import styles from "./Layout.module.css"
+import EscapeKey from "@/components/EscapeKey"
 import OfflineNotice from "@/components/OfflineNotice"
 import type { Metadata, Viewport } from "next"
 
@@ -37,6 +38,7 @@ export default function RootLayout({
           <main className={styles.main}>{children}</main>
         </div>
         <OfflineNotice />
+        <EscapeKey />
       </body>
     </html>
   )

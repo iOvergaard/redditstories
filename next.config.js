@@ -13,7 +13,7 @@ const IMAGE_HOSTS = [
 
 const ContentSecurityPolicy = `
   default-src 'self';
-  script-src 'self' 'unsafe-inline' 'unsafe-eval';
+  script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''};
   style-src 'self' 'unsafe-inline';
   font-src 'self';
   img-src 'self' data: https:;
@@ -25,14 +25,8 @@ const securityHeaders = [
     key: 'X-DNS-Prefetch-Control',
     value: 'on'
   }, {
-    key: 'X-XSS-Protection',
-    value: '1; mode=block'
-  }, {
     key: 'X-Frame-Options',
     value: 'SAMEORIGIN'
-  }, {
-    key: 'Permissions-Policy',
-    value: ''
   }, {
     key: 'X-Content-Type-Options',
     value: 'nosniff'
@@ -93,7 +87,7 @@ module.exports = {
             source: '/c/:name',
             has: [
               ...has,
-              { type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' },
+              { type: 'query', key: 'pageCursor', value: '(?<cursor>.+)' },
             ],
             missing,
             destination: '/collage/:name/:cursor',
@@ -102,7 +96,7 @@ module.exports = {
         ]),
         {
           source: '/c/:name',
-          has: [{ type: 'query', key: 'pageCursor', value: '(?<cursor>\\w+)' }],
+          has: [{ type: 'query', key: 'pageCursor', value: '(?<cursor>.+)' }],
           destination: '/c/:name/:cursor',
         },
       ],

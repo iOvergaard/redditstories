@@ -13,6 +13,20 @@ type Props = {
   post: Post
 }
 
+const htmlTags = new Set(
+  (
+    "a abbr b big blockquote br center code dd del details div dl dt em font h1 h2 h3 " +
+    "h4 h5 h6 hr i iframe img ins kbd li ol p picture pre s script small source span " +
+    "strike strong style sub summary sup table tbody td tfoot th thead tr tt u ul video"
+  ).split(" "),
+)
+
+/** Writers use words like <sigh> and <user>, which are not HTML */
+function isWord(src: string) {
+  const name = /^\s*<\/?([a-z][\w-]*)/i.exec(src)?.[1]
+  return !!name && !htmlTags.has(name.toLowerCase())
+}
+
 /**
  * Lemmy hides text behind a title with
  *
@@ -22,9 +36,14 @@ type Props = {
  */
 const marked = new Marked({
   tokenizer: {
-    // It fills up every row, which can take gigabytes when the table is wide
-    table: src =>
-      src.split("\n", 1)[0].split("|").length > 50 ? undefined : false,
+    // Without a token, it stays text
+    html: src => (isWord(src) ? undefined : false),
+    tag: src => (isWord(src) ? undefined : false),
+    // It fills up every row to the width of the first, which can take gigabytes
+    table: src => {
+      const rows = src.split(/\n\s*\n/, 1)[0].split("\n")
+      return rows[0].split("|").length * rows.length > 5000 ? undefined : false
+    },
   },
   extensions: [
     {
@@ -53,7 +72,14 @@ const marked = new Marked({
   ],
 })
 
-const allowedTags = [...sanitizeHtml.defaults.allowedTags, "details", "summary"]
+const allowed = {
+  allowedTags: [...sanitizeHtml.defaults.allowedTags, "details", "summary"],
+  // Not target, as that page could then send this one to another address
+  allowedAttributes: { a: ["href"] },
+}
+
+// For each one, the server may need a request to another server
+const maxImages = 20
 
 /** Leaves out the emphasis in a paragraph with so much that it takes seconds */
 function limitEmphasis(text: string) {
@@ -94,12 +120,12 @@ function splitParagraph(paragraph: Tokens.Paragraph) {
  * Lemmy has no galleries, so people add more images to the text of their post.
  * Those are in paragraphs, quotes and spoilers. The sanitizer removes any others.
  */
-function renderBlocks(tokens: Token[], post: Post) {
+function renderBlocks(tokens: Token[], post: Post, count = { images: 0 }) {
   const blocks: React.ReactNode[] = []
   let text: Token[] = []
   const endText = () => {
     if (text.length) {
-      const html = sanitizeHtml(marked.parser(text), { allowedTags })
+      const html = sanitizeHtml(marked.parser(text), allowed)
       blocks.push(
         <div key={blocks.length} dangerouslySetInnerHTML={{ __html: html }} />,
       )
@@ -121,7 +147,13 @@ function renderBlocks(tokens: Token[], post: Post) {
             {media.video ? (
               <Video src={media.video} />
             ) : (
-              <PostImage {...media} alt={token.text} />
+              <PostImage
+                {...(count.images++ < maxImages
+                  ? media
+                  : // Waits for a tap
+                    { originalImage: media.originalImage ?? media.image })}
+                alt={token.text}
+              />
             )}
           </div>,
         )
@@ -130,7 +162,7 @@ function renderBlocks(tokens: Token[], post: Post) {
       endText()
       blocks.push(
         <blockquote key={blocks.length}>
-          {renderBlocks(token.tokens ?? [], post)}
+          {renderBlocks(token.tokens ?? [], post, count)}
         </blockquote>,
       )
     } else if (token.type === "spoiler" && token.raw.includes("![")) {
@@ -138,7 +170,7 @@ function renderBlocks(tokens: Token[], post: Post) {
       blocks.push(
         <details key={blocks.length}>
           <summary>{token.title}</summary>
-          {renderBlocks(token.tokens ?? [], post)}
+          {renderBlocks(token.tokens ?? [], post, count)}
         </details>,
       )
     } else {
@@ -147,6 +179,16 @@ function renderBlocks(tokens: Token[], post: Post) {
   }
   endText()
   return blocks
+}
+
+function parse(text = "") {
+  try {
+    return marked.lexer(limitEmphasis(text))
+  } catch (error) {
+    // Such as thousands of quotes in each other, which should only affect this post
+    console.error("Could not parse text", error)
+    return []
+  }
 }
 
 /** Finds the images that the text shows, except those behind a spoiler */
@@ -161,7 +203,7 @@ export function findImages(post: Post) {
     )
   // Most posts have none
   return post.text?.includes("![")
-    ? find(marked.lexer(limitEmphasis(post.text)))
+    ? find(parse(post.text))
         .filter(({ href }: Tokens.Generic) => href !== post.url)
         .flatMap(({ href, text }: Tokens.Generic) => {
           const media = getMedia(href, post)
@@ -173,7 +215,7 @@ export function findImages(post: Post) {
 export default function PostText({ post }: Props) {
   let blocks: React.ReactNode[] = []
   try {
-    blocks = renderBlocks(marked.lexer(limitEmphasis(post.text ?? "")), post)
+    blocks = renderBlocks(parse(post.text), post)
   } catch (e) {
     console.error("Could not parse selftext", e)
   }

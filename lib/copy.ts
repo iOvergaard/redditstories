@@ -11,6 +11,9 @@ const maxBytes = 20_000_000
 // Next.js makes it smaller for each phone
 const maxWidth = 1080
 
+// Next.js does not keep anything of more than 2 MB, and Base64 is a third longer
+const maxKeptBytes = 1_400_000
+
 // Private networks and the server itself, where nobody should be able to send it
 const privateAddresses = new BlockList()
 for (const [address, bits] of [
@@ -97,12 +100,14 @@ export const makeCopy = keep("copy", 30, async (address: string) => {
   }
 
   const options = { limitInputPixels: 60_000_000, failOn: "none" } as const
-  const copy = await sharp(file, options)
+  const image = sharp(file, options)
     .autoOrient()
     // Long comics have to stay readable, so mostly limit the width
     .resize(maxWidth, 8000, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 85 })
-    .toBuffer()
+  let copy = await image.webp({ quality: 85 }).toBuffer()
+  if (copy.length > maxKeptBytes) {
+    copy = await image.webp({ quality: 50 }).toBuffer()
+  }
   return copy.toString("base64")
 })
 

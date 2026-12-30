@@ -3,11 +3,12 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "../../c/[...slugs]/Community.module.css"
 import Collage from "@/components/Collage"
+import CommunityTitle from "@/components/CommunityTitle"
 import Controls from "@/components/Controls"
 import NextPageLink from "@/components/NextPageLink"
 import { getPictures } from "@/lib/collage"
 import { getCommunity, isArchive } from "@/lib/lemmy"
-import { getName } from "@/lib/params"
+import { decodeSlug } from "@/lib/params"
 
 type Props = {
   params: Promise<{ slugs: string[] }>
@@ -25,7 +26,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slugs } = await params
-  const community = getName(slugs[0])
+  const community = decodeSlug(slugs[0])
 
   return {
     title: `c/${community}`,
@@ -36,10 +37,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The pictures of /c/name for who chose the collage, see next.config.js */
 export default async function Page({ params }: Props) {
   const { slugs } = await params
-  const community = getName(slugs[0])
-  const cursor = slugs[1]
+  const community = decodeSlug(slugs[0])
+  const cursor = slugs[1] && decodeSlug(slugs[1])
 
-  const data = await getCommunity(community, cursor)
+  // Every other address would keep a page of its own
+  const data = slugs.length > 2 ? null : await getCommunity(community, cursor)
 
   if (!data) {
     notFound()
@@ -52,9 +54,7 @@ export default async function Page({ params }: Props) {
 
   return (
     <article className={pictures.length ? styles.stories : styles.empty}>
-      <Link href="/">
-        <h1 className={styles.title}>{community}</h1>
-      </Link>
+      <CommunityTitle name={community} />
       {data.posts.length > 0 && (
         <Controls
           path={path}

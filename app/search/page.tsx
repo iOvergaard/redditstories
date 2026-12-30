@@ -5,6 +5,7 @@ import styles from "./Results.module.css"
 import CommunityLink from "@/components/CommunityLink"
 import Search from "@/components/Search"
 import { findCommunities } from "@/lib/lemmy"
+import { findPath, parseAddress } from "@/lib/search"
 
 type Props = {
   searchParams: Promise<{ q?: string | string[] }>
@@ -17,25 +18,6 @@ export const metadata: Metadata = {
 // Lemmy can take more than the ten seconds that Vercel allows by default
 export const maxDuration = 30
 
-/** Finds the page in this app for the address of a community, post or comment */
-function findPath(query: string) {
-  const url = URL.parse(query)
-  const isHost = url?.host === process.env.LEMMY_HOST
-  // Other servers have other numbers for the same post
-  const post = /^\/(post|comment)\/\d+/.exec(url?.pathname ?? "")
-  if (post && isHost) {
-    return post[0]
-  }
-
-  const [, type, name] = /^\/([cr])\/([^/]+)/.exec(url?.pathname ?? "") ?? []
-  if (!name) {
-    return null
-  }
-  // Reddit addresses find the community with the same name
-  const isFull = isHost || type === "r" || name.includes("@")
-  return `/c/${name}${isFull ? "" : `@${url?.host}`}`.toLowerCase()
-}
-
 export default async function Page({ searchParams }: Props) {
   const query = String((await searchParams).q ?? "").trim()
   if (!query) {
@@ -47,17 +29,13 @@ export default async function Page({ searchParams }: Props) {
     redirect(path)
   }
 
-  // Go straight to names written as /c/name, r/name, !name@server or name@server
-  const name = query.toLowerCase().replace(/^(\/?[cr]\/|!)/, "")
-  if (name !== query.toLowerCase() || name.includes("@")) {
-    redirect(`/c/${encodeURIComponent(name).replace("%40", "@")}`)
-  }
-
-  const communities = await findCommunities(query)
+  const address = parseAddress(query)
+  const isPost = /^\/(post|comment)\//.test(address?.pathname ?? "")
+  const communities = isPost ? [] : await findCommunities(query)
 
   return (
     <>
-      <Link href="/" passHref>
+      <Link href="/" prefetch={false}>
         <h1>Search</h1>
       </Link>
 
@@ -79,7 +57,11 @@ export default async function Page({ searchParams }: Props) {
           ))}
         </ul>
       ) : (
-        <p>No communities found</p>
+        <p>
+          {isPost
+            ? `Only posts on ${process.env.LEMMY_HOST} can be opened by their address`
+            : "No communities found"}
+        </p>
       )}
     </>
   )

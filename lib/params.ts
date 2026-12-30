@@ -2,8 +2,8 @@ import "server-only"
 
 import { notFound } from "next/navigation"
 
-/** Reads the name of a community from the path */
-export function getName(slug: string) {
+/** Reads the name of a community, or a cursor, from the path */
+export function decodeSlug(slug: string) {
   try {
     return decodeURIComponent(slug)
   } catch {

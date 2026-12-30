@@ -3,16 +3,56 @@
 import { useEffect, useState } from "react"
 import styles from "./SavedList.module.css"
 import Icon from "@/components/Icon"
-import { getSaved, removeSaved, type SavedCommunity } from "@/lib/saved"
+import {
+  getSaved,
+  removeSaved,
+  useSaving,
+  type SavedCommunity,
+} from "@/lib/saved"
+
+/** The service worker shows this list instead of a page that it can not get */
+function MissingPage() {
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        // The service worker leaves this alone
+        await fetch(location.href, {
+          method: "HEAD",
+          cache: "no-store",
+          credentials: "omit",
+        })
+        location.reload()
+      } catch {
+        // Not yet
+      }
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <p role="status">
+      That page is not saved, and there is no connection. It opens when the
+      connection is back.
+    </p>
+  )
+}
 
 export default function SavedList() {
   const [saved, setSaved] = useState<SavedCommunity[]>()
 
+  const saving = useSaving()
+
   useEffect(() => {
     getSaved().then(setSaved, () => setSaved([]))
-  }, [])
+  }, [saving])
 
   const remove = async (path: string) => {
+    if (
+      !navigator.onLine &&
+      !confirm("You are offline, so you can not save it again. Remove it?")
+    ) {
+      return
+    }
     await removeSaved(path)
     setSaved(await getSaved())
   }
@@ -23,11 +63,9 @@ export default function SavedList() {
 
   return (
     <>
-      {/* The service worker adds this when it can not show a page */}
-      {location.search === "?missing" && (
-        <p>That page is not saved, and there is no connection.</p>
-      )}
-      {!saved.length && (
+      {location.pathname !== "/saved" && <MissingPage />}
+      {saving && <p>{saving}</p>}
+      {!saved.length && !saving && (
         <p>
           Nothing is saved yet. Open a community and tap on <Icon name="save" />{" "}
           below its name.

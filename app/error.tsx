@@ -20,7 +20,7 @@ export default function Error({
 
   return (
     <>
-      <Link href="/" passHref>
+      <Link href="/" prefetch={false}>
         <h1 className={styles.title}>Something went wrong!</h1>
       </Link>
       {/* The message of the error itself is not readable in production */}

@@ -38,14 +38,22 @@
   scroll-snap-stop: always;
 }
 
-/* As large as the screen allows, with room for the title. Long comics would be too
-   small to read, so those scroll. */
+.slide:focus {
+  outline: none;
+}
+
+/* As large as the screen allows, with room for the title */
 .media {
   position: relative;
   flex: none;
-  width: min(100%, max(var(--ratio), 0.4) * (100dvh - 8rem));
+  width: min(100%, var(--ratio) * (100dvh - 8rem));
   aspect-ratio: var(--ratio);
   background-size: cover;
+}
+
+/* Comics would be too small to read, so those scroll */
+.media.long {
+  width: min(100%, 40rem);
 }
 
 .media > img,
@@ -87,4 +95,28 @@
   background: none;
   color: white;
   text-shadow: 0 0 4px black;
+}
+
+.step {
+  position: absolute;
+  z-index: 1;
+  inset: calc(50% - 3rem) 0 auto auto;
+  display: none;
+  width: 4rem;
+  height: 6rem;
+  border: none;
+  background: none;
+  color: white;
+  font-size: 2.5rem;
+  text-shadow: 0 0 4px black;
+}
+
+.step.previous {
+  inset-inline: 0 auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step {
+    display: block;
+  }
 }

@@ -86,11 +86,11 @@ test.describe("the app remembers how the reader looked at a community", () => {
   })
 
   test("and not what the app prepares for later", async ({ page }) => {
-    await open(page, `${pics}?view=collage`)
     // The server makes the next page when the reader comes close to the link
     const isPrepared = page.waitForResponse(
       response => response.request().method() === "HEAD",
     )
+    await open(page, `${pics}?view=collage`)
     await getNextPageLink(page).scrollIntoViewIfNeeded()
     await show(page, "list")
     await isPrepared

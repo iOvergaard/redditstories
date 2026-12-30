@@ -4,39 +4,30 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import styles from "./Controls.module.css"
 import Icon from "@/components/Icon"
-import { getSaved, saveCommunity } from "@/lib/saved"
+import {
+  clearStatus,
+  getSaved,
+  saveCommunity,
+  useSaveStatus,
+} from "@/lib/saved"
 
 type Props = {
   path: string
 }
 
 export default function SaveButton({ path }: Props) {
-  const [status, setStatus] = useState("")
-  const [isSaving, setIsSaving] = useState(false)
+  const { text, isSaving = false, hasFailed } = useSaveStatus(path)
   const [isSaved, setIsSaved] = useState(false)
-  const [hasFailed, setHasFailed] = useState(false)
 
+  // Also when it was started on another page
   useEffect(() => {
     getSaved().then(
       saved => setIsSaved(saved.some(community => community.path === path)),
       () => {},
     )
-  }, [path])
+  }, [path, isSaving])
 
-  const save = async () => {
-    setIsSaving(true)
-    setHasFailed(false)
-    try {
-      await saveCommunity(path, setStatus)
-      setIsSaved(true)
-      setStatus("Saved for offline")
-    } catch (error) {
-      console.error("Could not save", path, error)
-      setHasFailed(true)
-      setStatus("Could not be saved")
-    }
-    setIsSaving(false)
-  }
+  useEffect(() => () => clearStatus(path), [path])
 
   const label = hasFailed
     ? "Try again"
@@ -57,7 +48,7 @@ export default function SaveButton({ path }: Props) {
         </Link>
       )}
       <button
-        onClick={save}
+        onClick={() => saveCommunity(path)}
         disabled={isSaving}
         className={styles.control}
         aria-label={label}
@@ -66,7 +57,7 @@ export default function SaveButton({ path }: Props) {
         <Icon name={isSaved || hasFailed ? "update" : "save"} />
       </button>
       <p className={styles.status} role="status">
-        {status}
+        {text}
       </p>
     </>
   )

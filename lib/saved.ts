@@ -1,4 +1,4 @@
-import type { Dispatch } from "react"
+import { useSyncExternalStore } from "react"
 import { getPlace } from "@/lib/place"
 
 /**
@@ -22,7 +22,11 @@ export type SavedCommunity = {
   savedAt: number
 }
 
-class NotFound extends Error {}
+const isFull = (error: unknown) =>
+  error instanceof Error && error.name === "QuotaExceededError"
+
+class Refused extends Error {}
+class NotFound extends Refused {}
 
 export async function getSaved(): Promise<SavedCommunity[]> {
   const names = (await caches.keys()).filter(name => name.startsWith(prefix))
@@ -46,11 +50,16 @@ export async function getSaved(): Promise<SavedCommunity[]> {
   return saved.flat().sort((a, b) => b.savedAt - a.savedAt)
 }
 
-export async function removeSaved(path: string, except?: string) {
+/** Removes all copies of a community, or only those from before this one */
+export async function removeSaved(path: string, before?: string) {
   const names = await caches.keys()
   await Promise.all(
     names
-      .filter(name => name.startsWith(`${prefix}${path}:`) && name !== except)
+      // Another tab can be saving a newer one
+      .filter(
+        name =>
+          name.startsWith(`${prefix}${path}:`) && (!before || name < before),
+      )
       .map(name => caches.delete(name)),
   )
 }
@@ -68,7 +77,7 @@ async function download(url: string, attempt = 0) {
       signal: AbortSignal.timeout(60_000),
     })
     if (!response.ok) {
-      const Failure = response.status === 404 ? NotFound : Error
+      const Failure = response.status === 404 ? NotFound : Refused
       throw new Failure(
         `Request for ${url} failed with status ${response.status}`,
       )
@@ -87,10 +96,82 @@ async function download(url: string, attempt = 0) {
   }
 }
 
-export async function saveCommunity(
-  path: string,
-  onProgress: Dispatch<string>,
-) {
+type Status = { text: string; isSaving?: boolean; hasFailed?: boolean }
+
+// Saving goes on while the reader opens another page, where the button has to know it
+const statuses = new Map<string, Status>()
+const listeners = new Set<() => void>()
+
+function setStatus(path: string, status: Status) {
+  statuses.set(path, status)
+  listeners.forEach(onChange => onChange())
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+  }
+}
+
+const noStatus: Status = { text: "" }
+
+export function useSaveStatus(path: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => statuses.get(path) ?? noStatus,
+    () => noStatus,
+  )
+}
+
+/** Describes what is being saved now */
+export function useSaving() {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      [...statuses]
+        .filter(([, { isSaving }]) => isSaving)
+        .map(([path, { text }]) => `${path.replace("/c/", "")}: ${text}`)
+        .join(", "),
+    () => "",
+  )
+}
+
+/** The reader has seen how it ended */
+export function clearStatus(path: string) {
+  if (!statuses.get(path)?.isSaving) {
+    statuses.delete(path)
+  }
+}
+
+export async function saveCommunity(path: string) {
+  setStatus(path, { text: "Saving…", isSaving: true })
+  try {
+    const missing = await downloadCommunity(path)
+    const pictures = missing === 1 ? "one picture" : `${missing} pictures`
+    setStatus(path, {
+      text: missing
+        ? `Saved without ${pictures}, as the connection was lost`
+        : "Saved for offline",
+    })
+  } catch (error) {
+    console.error("Could not save", path, error)
+    const reason = isFull(error)
+      ? "There is no room to save it"
+      : error instanceof Refused
+        ? "Could not be saved"
+        : "The connection was lost"
+    const saved = await getSaved().catch(() => [])
+    const hasOlder = saved.some(community => community.path === path)
+    setStatus(path, {
+      text: hasOlder ? `${reason}. The older copy is still there.` : reason,
+      hasFailed: true,
+    })
+  }
+}
+
+/** Returns how many pictures are missing that could be there another time */
+async function downloadCommunity(path: string) {
   await navigator.serviceWorker.register("/sw.js")
   // Ask the browser not to remove this when it needs space
   await navigator.storage?.persist?.()
@@ -101,6 +182,7 @@ export async function saveCommunity(
   const start = getPlace(path)?.href.split("#")[0] ?? path
   let stories = 0
   let bytes = 0
+  let missing = 0
 
   async function save(url: string, key = url) {
     const { response, size } = await download(url)
@@ -135,7 +217,7 @@ export async function saveCommunity(
   try {
     let next: string | null | undefined = start
     for (let page = 1; next && page <= maxPages; page++) {
-      onProgress(`Saving page ${page}…`)
+      setStatus(path, { text: `Saving page ${page}…`, isSaving: true })
       const html: Document = await savePage(next)
       stories += html.querySelectorAll("article article").length
 
@@ -143,7 +225,7 @@ export async function saveCommunity(
       // stories are still worth reading when an image is missing.
       const images = [...html.querySelectorAll('img[src^="/_next/image"]')]
       while (images.length) {
-        await Promise.allSettled(
+        const results = await Promise.allSettled(
           images.splice(0, 8).map(image => {
             const url = new URL(image.getAttribute("src")!, location.origin)
             const original = url.searchParams.get("url")!
@@ -151,6 +233,15 @@ export async function saveCommunity(
             return save(`${key}&w=828&q=75`, key)
           }),
         )
+        for (const result of results) {
+          if (result.status === "rejected") {
+            if (isFull(result.reason)) {
+              throw result.reason
+            }
+            // The others are gone, or the server can not read them
+            missing += result.reason instanceof Refused ? 0 : 1
+          }
+        }
       }
 
       next = html
@@ -167,6 +258,7 @@ export async function saveCommunity(
     const info: SavedCommunity = { path, start, stories, bytes, savedAt }
     await cache.put(infoKey, Response.json(info))
     await removeSaved(path, name)
+    return missing
   } catch (error) {
     await caches.delete(name)
     throw error

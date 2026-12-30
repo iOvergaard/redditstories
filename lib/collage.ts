@@ -16,6 +16,8 @@ export type Picture = {
   share: number
   /** One that the server can resize. Of a GIF or video, it is a still. */
   image?: string
+  /** For the whole screen, when the other one is small */
+  large?: string
   blur?: string
   kind?: "GIF" | "video"
   /** What only loads after a tap: a GIF, a video or an image on another server */
@@ -56,6 +58,7 @@ async function describe(
     // Otherwise there is only a title, which needs less room
     ratio: loaded?.aspectRatio ?? 0.75,
     ...(loaded && { image: loaded.src, blur: loaded.blurDataURL }),
+    large: loaded && loaded.src === media.image ? media.large : undefined,
     kind: video || videoPage ? "video" : isGif ? "GIF" : undefined,
     file: video || isGif || !loaded ? original : undefined,
     source:

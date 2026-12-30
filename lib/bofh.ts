@@ -15,7 +15,10 @@ const site = "http://www.bofharchive.com"
 // Made by a fan, for the early stories that the author's archive does not have
 const fanSite = "https://bofh.bjash.com"
 
-async function requestEpisode(year: number, episode: number): Promise<Post> {
+async function requestEpisode(
+  year: number,
+  episode: number,
+): Promise<Omit<Post, "id">> {
   const file = `${year < 2000 ? `${year % 100}-` : year}${String(episode).padStart(2, "0")}`
   const url = `${site}/${year}/bastard${file}.html`
   const response = await fetch(url, { cache: "no-store" })
@@ -33,7 +36,6 @@ async function requestEpisode(year: number, episode: number): Promise<Post> {
   }
 
   return {
-    id: year * 100 + episode,
     title: title.trim().replaceAll("&amp;", "&").replaceAll("&eacute;", "é"),
     // An empty line would end the HTML and start Markdown
     text: story

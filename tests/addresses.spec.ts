@@ -1,4 +1,12 @@
-import { expect, bofh, open, originalBofh, techSupport, test } from "./helpers"
+import {
+  expect,
+  bofh,
+  open,
+  originalBofh,
+  slowDown,
+  techSupport,
+  test,
+} from "./helpers"
 
 // Replacing the domain of a Lemmy address with that of the app shows the same thing
 
@@ -34,6 +42,10 @@ test.describe("an address that does not exist", () => {
     "/post/abc",
     "/c/%25",
     `${techSupport}?pageCursor=99999999999999999999`,
+    `${techSupport}?pageCursor=0`,
+    "/c/pics?pageCursor=not-a-cursor",
+    // Every such address would keep a page of its own
+    "/c/pics/P1/anything",
     `${bofh}?pageCursor=18`,
     `${originalBofh}?pageCursor=4`,
     `${originalBofh}?pageCursor=0`,
@@ -69,6 +81,33 @@ test.describe("searching", () => {
       await expect(page).toHaveURL(goesTo)
     })
   }
+
+  test("for an address without its beginning opens it", async ({ page }) => {
+    await open(page, "/")
+    await page.getByPlaceholder("Find community").fill("lemmy.world/c/pics")
+    await page.getByRole("button", { name: "Go" }).click()
+    await expect(page).toHaveURL("/c/pics")
+  })
+
+  test("shows that a community is loading", async ({ page }) => {
+    await open(page, "/")
+    await slowDown(page)
+    await page.getByPlaceholder("Find community").fill("!tifu@lemmit.online")
+    const go = page.locator("form button")
+    await go.click()
+    await expect(go).toHaveText("…")
+    await expect(page).toHaveURL("/c/tifu@lemmit.online")
+    await expect(page.locator("article[id]").first()).toBeVisible()
+  })
+
+  test("for a post on another server says why it does not open", async ({
+    page,
+  }) => {
+    await page.goto(
+      `/search?q=${encodeURIComponent("https://lemmy.ca/post/1")}`,
+    )
+    await expect(page.getByText(/^Only posts on lemmy\.world/)).toBeVisible()
+  })
 
   test("finds an archive that moved to another server", async ({ page }) => {
     await open(page, "/")

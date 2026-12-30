@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import { devices, type Page } from "@playwright/test"
 import {
   bofh,
   expect,
@@ -279,4 +279,76 @@ test("a GIF waits for a tap, also after a swipe", async ({ page, baseURL }) => {
 test("a wrong page of a collage is Not Found", async ({ request }) => {
   const address = `${pictures}&pageCursor=garbage`
   expect((await request.get(address)).status()).toBe(404)
+})
+
+test("the pictures on the screen really load", async ({ page }) => {
+  await open(page, pictures)
+  const images = getTiles(page).locator("img")
+  for (const image of (await images.all()).slice(0, 4)) {
+    // It is zero for one that is broken
+    await expect(image).not.toHaveJSProperty("naturalWidth", 0)
+    await expect(image).toHaveJSProperty("complete", true)
+  }
+})
+
+test("the keys work on the picture that is open", async ({ page }) => {
+  await open(page, pictures)
+  const ids = await getTileIds(page)
+  await page.locator(`#tile-${ids[2]}`).click()
+  await expectPicture(page, ids[2])
+  await page.keyboard.press("ArrowRight")
+  await expectPicture(page, ids[3])
+
+  await page.keyboard.press("Tab")
+  await expect(page.locator(`#photo-${ids[3]} :focus`)).toHaveCount(1)
+  await expectPicture(page, ids[3])
+})
+
+test("a mouse has buttons for the other pictures", async ({ browser }) => {
+  const context = await browser.newContext(devices["Desktop Chrome"])
+  const page = await context.newPage()
+  await open(page, pictures)
+  const ids = await getTileIds(page)
+  await page.locator(`#tile-${ids[0]}`).click()
+  await expectPicture(page, ids[0])
+  const previous = page.getByRole("button", { name: "Previous picture" })
+  await expect(previous).toHaveCount(0)
+
+  await page.getByRole("button", { name: "Next picture" }).click()
+  await expectPicture(page, ids[1])
+  await previous.click()
+  await expectPicture(page, ids[0])
+  await context.close()
+})
+
+test("the open picture is sharper than the copy of Lemmy", async ({ page }) => {
+  await open(page, "/c/comicstrips?view=collage")
+  const tile = getTiles(page).filter({ has: page.locator("img") })
+  const ids = (await getTileIds(page)).slice(0, 12)
+  await tile.first().click()
+  let sharp = 0
+  for (const id of ids) {
+    await swipeTo(page, id)
+    const image = page.locator(`#photo-${id} img`)
+    if (await image.count()) {
+      await expect(image).toHaveJSProperty("complete", true)
+      // The size of the file, as the image itself has that in the layout
+      const size = await image.evaluate(async (image: HTMLImageElement) => {
+        const file = await (await fetch(image.currentSrc)).blob()
+        const { width, height } = await createImageBitmap(file)
+        return Math.max(width, height)
+      })
+      sharp += size > 512 ? 1 : 0
+    }
+  }
+  expect(sharp).toBeGreaterThan(ids.length / 2)
+})
+
+test("pictures for adults wait for a tap in other communities", async ({
+  page,
+}) => {
+  await open(page, "/post/55381196")
+  await expect(page.getByText(/^NSFW · /)).toBeVisible()
+  await expect(page.getByText("Show image from").first()).toBeVisible()
+  await expect(page.locator("article img:visible")).toHaveCount(0)
 })

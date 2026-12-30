@@ -1,15 +1,23 @@
 import "server-only"
 
-import { getPlaiceholder } from "plaiceholder"
+import sharp from "sharp"
 import { makeCopy } from "@/lib/copy"
 import { keep } from "@/lib/keep"
 import type { Image } from "@/lib/lemmy"
 
 async function describe(file: Buffer) {
-  const { base64, metadata } = await getPlaiceholder(file)
+  const image = sharp(file)
+  const { width, height } = await image.metadata()
+  const blur = await image
+    .resize(4, 4, { fit: "inside" })
+    // Such a small one looks dull otherwise
+    .modulate({ brightness: 1, saturation: 1.2 })
+    .normalise()
+    .png()
+    .toBuffer()
   return {
-    blurDataURL: base64,
-    aspectRatio: metadata.width / metadata.height,
+    blurDataURL: `data:image/png;base64,${blur.toString("base64")}`,
+    aspectRatio: width / height,
   }
 }
 

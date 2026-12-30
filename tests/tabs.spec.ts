@@ -81,3 +81,21 @@ test("an open home page continues where another tab stopped", async ({
   await expect(page).toHaveURL(place!.href)
   expect(await getRemembered(page)).toBe(42)
 })
+
+test("touching an old tab does not take the place back", async ({
+  page,
+  context,
+}) => {
+  await open(page, techSupport)
+  await read(page, 3, 200)
+
+  const other = await context.newPage()
+  await open(other, getAddress(28))
+  await read(other, 29, 200)
+
+  await page.bringToFront()
+  await waitForTwoLooks(page)
+  await page.evaluate(() => scrollBy(0, 40))
+  await waitForTwoLooks(page)
+  expect(await getRemembered(page)).toBe(29)
+})

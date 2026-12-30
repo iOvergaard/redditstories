@@ -16,6 +16,7 @@ export default function Post({ post, isFirst, isPage }: Props) {
     <article className={styles.post} id={`story-${post.number ?? post.id}`}>
       <header>
         <p className={styles.issue}>
+          {post.isAdult && "NSFW · "}
           {post.number && `Story ${post.number.toLocaleString("en")} · `}
           {post.published ? (
             <DateTime date={Date.parse(post.published)} />

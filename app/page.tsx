@@ -28,7 +28,9 @@ export default function Home() {
             {isArchive(name) ? (
               <ArchiveLink name={name} title={title} />
             ) : (
-              <CommunityLink name={name}>{title ?? `/c/${name}`}</CommunityLink>
+              <CommunityLink name={name} isLive>
+                {title ?? `/c/${name}`}
+              </CommunityLink>
             )}
           </li>
         ))}

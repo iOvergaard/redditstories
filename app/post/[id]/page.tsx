@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./PostPage.module.css"
+import CommunityLink from "@/components/CommunityLink"
 import Post from "@/components/Post"
 import { getPost } from "@/lib/lemmy"
 
@@ -30,10 +31,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { id } = await params
+  const post = await findPost(id)
   return (
     <>
-      <Post post={await findPost(id)} isFirst isPage />
+      <Post post={post} isFirst isPage />
       <footer className={styles.footer}>
+        {post.community && (
+          <p>
+            <CommunityLink name={post.community}>
+              /c/{post.community}
+            </CommunityLink>
+          </p>
+        )}
         <Link href="/" prefetch={false}>
           ← RedditStories
         </Link>

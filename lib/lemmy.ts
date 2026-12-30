@@ -47,6 +47,8 @@ export type Image = {
   originalImage?: string
   /** What our server can show when Lemmy has nothing, with the best one first */
   copies?: Copy[]
+  /** A sharper one than Lemmy's own copy, which is 512 pixels at most */
+  large?: string
   /** What the image shows, for people who cannot see it */
   alt?: string
 }
@@ -69,6 +71,10 @@ export type Post = Image & {
   videoPage?: string
   /** Where the rest of the text is, when only the beginning was archived */
   restUrl?: string
+  /** Not what the community is for, so its pictures wait for a tap */
+  isAdult?: boolean
+  /** Only when the post has a page of its own */
+  community?: string
 }
 
 export type Community = {
@@ -95,7 +101,15 @@ async function request(
   const url = `https://${server}/api/v3/${path}?${new URLSearchParams(params)}`
   console.log("[Lemmy] Making a request for", url)
 
-  const response = await fetch(url, { next: { revalidate: 300 }, signal })
+  let response = await fetch(url, { next: { revalidate: 300 }, signal })
+  if (response.status === 503) {
+    // It is only busy for a moment. Without a signal, React repeats the first answer.
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    response = await fetch(url, {
+      next: { revalidate: 300 },
+      signal: signal ?? AbortSignal.timeout(20_000),
+    })
+  }
   if (response.ok) {
     return response.json()
   }
@@ -202,6 +216,11 @@ export async function findOriginal(id: string, key: string) {
   ].find(original => getKey(original) === key)
 }
 
+/** Leaves out all that shows without a tap */
+function cover({ image, originalImage }: Image): Image {
+  return { originalImage: originalImage ?? image }
+}
+
 /** Describes an image in the text of a post, which can also be a video */
 export function getMedia(
   address: string,
@@ -221,14 +240,14 @@ export function getMedia(
     }
   }
   const isLemmy = url.href.startsWith(`https://${host}/pictrs/image/`)
-  return {
-    ...describeImage(
-      // Without its options, as the server asks for other sizes
-      isLemmy ? url.origin + url.pathname : findFile(url.href),
-      address,
-    ),
-    copies: canCopy ? getCopies(post.id, [address]) : [],
-  }
+  const image = describeImage(
+    // Without its options, as the server asks for other sizes
+    isLemmy ? url.origin + url.pathname : findFile(url.href),
+    address,
+  )
+  return post.isAdult
+    ? cover(image)
+    : { ...image, copies: canCopy ? getCopies(post.id, [address]) : [] }
 }
 
 // Lemmy does not always know that a page on these sites is a video
@@ -281,7 +300,11 @@ function describeArchive(post: any, creator: any): Partial<Post> {
 
   const [{ length }, author, title] = intro
   return {
-    text: body.slice(length).replace(archiveEnd, ""),
+    text: body
+      .slice(length)
+      .replace(archiveEnd, "")
+      // A few stories have these instead of quotes
+      .replace(/^(&gt; ?)+/gm, quotes => quotes.replaceAll("&gt;", ">")),
     author,
     restUrl: archiveEnd.exec(body)?.[1],
     ...(title && { title }),
@@ -289,7 +312,10 @@ function describeArchive(post: any, creator: any): Partial<Post> {
   }
 }
 
-function toPost({ post, creator, counts }: any, server = host): Post {
+function toPost(
+  { post, creator, counts, community }: any,
+  server = host,
+): Post {
   const commentsUrl = `https://${server}/post/${post.id}`
   const type = post.url_content_type ?? ""
   // Lemmy does not always know the type of files on other servers
@@ -320,6 +346,19 @@ function toPost({ post, creator, counts }: any, server = host): Post {
         ]
       : []
 
+  // Lemmy hides these from visitors without an account
+  const isAdult = post.nsfw && !community.nsfw
+  // Other servers have other numbers for the same post
+  const copies =
+    server === host && !isAdult
+      ? getCopies(
+          post.id,
+          // Of a GIF, Lemmy can have one that outlives the original
+          original ? [original, image.originalImage ?? original] : stills,
+        )
+      : []
+  const isSmall = !!original && !!thumbnail && image.image === thumbnail
+
   return {
     id: post.id,
     title: post.name,
@@ -329,16 +368,12 @@ function toPost({ post, creator, counts }: any, server = host): Post {
     url: post.url ?? commentsUrl,
     commentsUrl,
     comments: counts.comments,
-    ...image,
-    // Other servers have other numbers for the same post
-    copies:
-      server === host
-        ? getCopies(
-            post.id,
-            // Of a GIF, Lemmy can have one that outlives the original
-            original ? [original, image.originalImage ?? original] : stills,
-          )
-        : [],
+    ...(isAdult ? cover(image) : image),
+    isAdult,
+    copies,
+    large: isSmall
+      ? (describeImage(findFile(original)).image ?? copies[0]?.path)
+      : undefined,
     alt: post.alt_text,
     ...video,
     ...describeArchive(post, creator),
@@ -357,7 +392,7 @@ export async function getCommunity(
 
   const [servers, community] = locate(name)
   // The cursors of Lemmy only work on the server that made them
-  const isNumbered = moved.has(name) && /^\d{1,9}$/.test(cursor ?? "1")
+  const isNumbered = moved.has(name) && /^[1-9]\d{0,8}$/.test(cursor ?? "1")
   const page = Number(cursor ?? 1)
   let failure: unknown
 
@@ -426,7 +461,12 @@ function isId(id: string) {
 
 export async function getPost(id: string): Promise<Post | null> {
   const data = isId(id) ? await request("post", { id }) : null
-  return data && toPost(data.post_view)
+  return (
+    data && {
+      ...toPost(data.post_view),
+      community: getFullName(data.post_view.community),
+    }
+  )
 }
 
 /** Finds the number of the post that a comment belongs to */
@@ -435,6 +475,7 @@ export async function getPostOfComment(id: string): Promise<number | null> {
   return data && data.comment_view.comment.post_id
 }
 
+/** All of it, as Lemmy does not say how long a video is, and an iPhone asks for that */
 export async function getVideo(file: string): Promise<Blob | null> {
   if (!/^[\w-]+\.\w+$/.test(file)) {
     return null
@@ -461,10 +502,14 @@ export type FoundCommunity = {
   isAdult: boolean
 }
 
+function getFullName({ name, actor_id }: any): string {
+  const server = new URL(actor_id).host
+  return server === host ? name : `${name}@${server}`
+}
+
 function toFoundCommunity({ community, counts }: any): FoundCommunity {
-  const server = new URL(community.actor_id).host
   return {
-    name: server === host ? community.name : `${community.name}@${server}`,
+    name: getFullName(community),
     title: community.title,
     posts: counts.posts,
     activePeople: counts.users_active_month,

@@ -14,7 +14,9 @@ login, voting, posting or database.
 3. **It works without a connection.** Communities can be saved to the phone
    before a flight.
 4. **Addresses are interchangeable with the source.** Replace the domain of a
-   Lemmy address with this app's domain and it should show the same thing.
+   Lemmy address with this app's domain and it should show the same thing. This works for
+   communities, posts and comments, but the app ignores `?sort=`, leaves out pinned
+   posts, which are mostly rules, and has no pages for people.
 5. **It reads like Medium.** The typography was carefully made to match
    Medium.com: the fonts, sizes, line heights, letter spacing, justified text and
    hyphenation in `app/global.css`, `components/Post.module.css` and
@@ -67,7 +69,9 @@ structure and an open API. The name is from the Reddit days.
   `findCommunities` also asks `fedinsfw.app`, and shows those that have a copy.
 - `LEMMY_HOST` selects the Lemmy server, `lemmy.world` by default. It is read in
   `next.config.js`.
-- Pages are cached for five minutes after their first visit.
+- Pages are cached. After five minutes the next visit still gets the old page, however old
+  it is, and only makes the server get a new one. So the home page asks for the communities
+  on the screen (`usePrepare`), and a tap a moment later shows what is new.
 - The Bastard Operator From Hell (`lib/bofh.ts`) comes from the site of its author,
   whose old FAQ asks to show his name, his copyright and who owns the electronic
   rights, and to leave the text unchanged. Keep that credit on every page.
@@ -87,6 +91,9 @@ structure and an open API. The name is from the Reddit days.
   replaced once the reader is reading elsewhere, and not by opening a page. Only
   going on to the next page moves it right away, to the first story there. Going back
   without reading there restores it.
+- Mistakes happen when tired, like tapping on "Start again" or a wrong number. A jump to
+  another page keeps the place from before it (`skipped`), and the home page leads back to
+  it until the reader goes on to the next page.
 - There is no account to restore a place from. `SendPlace` shares its address, which
   another device remembers after opening it. On iPhones that opens Safari and not
   the app on the Home Screen, so `GoToStory` opens a story by its number there.
@@ -111,13 +118,17 @@ structure and an open API. The name is from the Reddit days.
   right away, but a swipe to a video or a GIF downloads nothing but a still.
 - Lemmy has no small version of many pictures, so `lib/copy.ts` makes one. `/copy` finds
   the picture by its key in the post, and never gets an address from the visitor.
+- Lemmy's own copy of a picture is 512 pixels at most. The lists use it, as it is small, but
+  `PictureViewer` shows a larger one (`large`).
+- Some posts in ordinary communities are marked as adult. Lemmy hides those from visitors
+  without an account. The app shows them with "NSFW" and lets their pictures wait for a tap.
 - The server cannot make a still of a video. `lib/stills.ts` knows where YouTube, Imgur,
   RedGifs and all Lemmy servers have one. Others, like Catbox, only show a title.
 - Esc closes a picture and otherwise goes back (`EscapeKey`), but not out of the app.
-- "Save for offline" (`lib/saved.ts`) stores the first four pages of a community
-  with their images, scripts and styles in a cache of its own. `public/sw.js`
-  shows them when the connection fails or takes more than five seconds. Videos,
-  GIFs, the collage and images that the server does not load are not saved. Failed
+- "Save for offline" (`lib/saved.ts`) stores four pages of a community, starting where the
+  reader is in an archive, with their images, scripts and styles in a cache of its own.
+  `public/sw.js` shows them when the connection fails or takes more than five seconds.
+  Videos, GIFs, the collage and images that the server does not load are not saved. Failed
   downloads are tried three more times. Offline, the collage shows the saved list.
 
 ## Easy to break
@@ -165,8 +176,8 @@ structure and an open API. The name is from the Reddit days.
   communities after ten seconds. They are kept for a day, or the servers would get the
   same requests every five minutes.
 - **Stills.** Do not let Lemmy make them of a GIF (`?format=jpg`), as a large one takes it
-  many seconds. `lib/copy.ts` only gets the start of the file, with the first image. The collage shows a title when all of it fails, such as for a GIF that is
-  gone.
+  many seconds. `lib/copy.ts` only gets the start of the file, with the first image. The
+  collage shows a title when all of it fails, such as for a GIF that is gone.
 - **Videos** come from any server and must not preload. Even
   `preload="metadata"` downloaded megabytes for each video on the page.
 - **Video pages.** A post can link to a page with a video, like RedGifs or YouTube.
@@ -178,6 +189,10 @@ structure and an open API. The name is from the Reddit days.
   that other visitors do not download it. It answers with HTML when Next.js asks
   for its own format, which makes Next.js load the page in the normal way. Test it
   by saving, stopping the server and restarting the browser.
+- **Saving twice.** It goes on while the reader opens other pages, so `lib/saved.ts` knows
+  what is being saved and not the button. Every copy removes only those from before it.
+- **Many requests at once.** Lemmy refuses some of those with status 503, so ask for one
+  thing at a time and try again after a moment.
 - **Storage on iPhones.** The app on the Home Screen does not see what was saved
   in Safari, and Safari removes it after a week without visits.
 - **Story numbers.** Places on phones and links that were sent contain the page and
@@ -186,9 +201,12 @@ structure and an open API. The name is from the Reddit days.
 - **Adult posts** are left out by Lemmy unless a request has `show_nsfw`.
 - **Dates.** The server does not know the visitor's time zone. `DateTime`
   corrects the text with an inline script to avoid a hydration error.
-- **Post text** is untrusted. It has to go through `sanitize-html`, and a wide table
-  or much emphasis can keep the server busy until it stops, so `PostText` limits
-  both. Lemmy's spoilers (`::: spoiler Title`) are not Markdown, so it adds them.
+- **Post text** is untrusted. It has to go through `sanitize-html`, and a large table,
+  much emphasis or hundreds of images can keep the server busy until it stops, so
+  `PostText` limits these. Lemmy's spoilers (`::: spoiler Title`) are not Markdown, so it
+  adds them.
+- **Words like `<sigh>`** are common in stories and look like HTML, which the sanitizer
+  removes without a trace. `PostText` keeps all that are not in its list of real tags.
 
 ## Working on it
 

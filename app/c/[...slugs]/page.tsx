@@ -2,12 +2,13 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import styles from "./Community.module.css"
+import CommunityTitle from "@/components/CommunityTitle"
 import Controls from "@/components/Controls"
 import NextPageLink from "@/components/NextPageLink"
 import Post from "@/components/Post"
 import ReadingPlace from "@/components/ReadingPlace"
 import { getCommunity, isArchive } from "@/lib/lemmy"
-import { getName } from "@/lib/params"
+import { decodeSlug } from "@/lib/params"
 
 type Props = {
   params: Promise<{ slugs: string[] }>
@@ -25,7 +26,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slugs } = await params
-  const community = getName(slugs[0])
+  const community = decodeSlug(slugs[0])
 
   return {
     title: `c/${community}`,
@@ -35,11 +36,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { slugs } = await params
-  const community = getName(slugs[0])
+  const community = decodeSlug(slugs[0])
   // Comes from ?pageCursor=, see the rewrite in next.config.js
-  const cursor = slugs[1]
+  const cursor = slugs[1] && decodeSlug(slugs[1])
 
-  const data = await getCommunity(community, cursor)
+  // Every other address would keep a page of its own
+  const data = slugs.length > 2 ? null : await getCommunity(community, cursor)
 
   if (!data) {
     notFound()
@@ -52,9 +54,7 @@ export default async function Page({ params }: Props) {
 
   return (
     <article className={data.posts.length ? styles.stories : styles.empty}>
-      <Link href="/" passHref>
-        <h1 className={styles.title}>{community}</h1>
-      </Link>
+      <CommunityTitle name={community} />
       {isRemembered && (
         <ReadingPlace
           path={path}
@@ -71,7 +71,9 @@ export default async function Page({ params }: Props) {
           <Post key={post.id} post={post} isFirst={index === 0} />
         ))
       ) : (
-        <p>This community has no posts</p>
+        <p>
+          {cursor ? "There are no more posts" : "This community has no posts"}
+        </p>
       )}
       {data.credit && <p className={styles.credit}>{data.credit}</p>}
       <footer className={styles.footer}>

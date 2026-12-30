@@ -11,7 +11,7 @@ export const dynamic = "force-static"
 export default function Page() {
   return (
     <>
-      <Link href="/" passHref>
+      <Link href="/" prefetch={false}>
         <h1>Saved stories</h1>
       </Link>
       <SavedList />

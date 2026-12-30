@@ -1,0 +1,14 @@
+.title {
+  margin: 0;
+  line-height: 1.15;
+  font-size: 2rem;
+  word-break: break-word;
+  hyphens: auto;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .title {
+    font-size: 1.3rem;
+  }
+}

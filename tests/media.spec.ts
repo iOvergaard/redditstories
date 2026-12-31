@@ -29,13 +29,14 @@ for (const path of ["/c/gifs", "/c/comicstrips"]) {
 
     const videos = page.locator("article video")
     const pictures = page.locator("article details img")
-    // Or this would not test anything. Comic strips do not have any on some days, but
-    // still have pictures that the server has to make smaller.
+    // Or this would not test anything. Comic strips have none of these on some days, but
+    // always have pictures that the server makes smaller.
     if (path === "/c/gifs") {
       expect(await videos.count()).toBeGreaterThan(0)
       expect(await pictures.count()).toBeGreaterThan(0)
+    } else {
+      expect(downloads.length).toBeGreaterThan(0)
     }
-    expect(downloads.length).toBeGreaterThan(0)
 
     // The server makes these smaller
     const resized = new URL("/_next/image?", baseURL).href

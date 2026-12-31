@@ -29,6 +29,6 @@ export function findPath(query: string) {
 
   const short = query.toLowerCase().replace(/^(\/?[cr]\/|!)/, "")
   return short !== query.toLowerCase() || short.includes("@")
-    ? `/c/${encodeURIComponent(short).replace("%40", "@")}`
+    ? `/c/${encodeURIComponent(short).replaceAll("%40", "@")}`
     : null
 }

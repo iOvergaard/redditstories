@@ -36,7 +36,7 @@ async function requestEpisode(
   }
 
   return {
-    title: title.trim().replaceAll("&amp;", "&").replaceAll("&eacute;", "é"),
+    title: title.trim().replaceAll("&eacute;", "é").replaceAll("&amp;", "&"),
     // An empty line would end the HTML and start Markdown
     text: story
       .replace(/<a [^>]*href="\d{4}\.html".*/is, "")
